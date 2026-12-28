@@ -63,6 +63,12 @@ test('stays quiet for selections in inputs, user messages and the sidebar', asyn
 
   // Starting outside the sidebar, so only where the drag ends gives it away.
   await selectAcross(page, '#intro', 'nav a');
+  const ends = await page.evaluate(() => {
+    const selection = getSelection()!;
+    return { text: selection.toString(), inLink: document.querySelector('nav a')!.contains(selection.focusNode) };
+  });
+  expect(ends.text).not.toBe('');
+  expect(ends.inLink, 'the drag did not end in the sidebar').toBe(true);
   await expectNoNotice(page);
 });
 

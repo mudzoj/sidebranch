@@ -12,24 +12,29 @@ export function moveCard(element: HTMLElement, passage: Passage): void {
   const area = chatArea();
   const room =
     area.width >= CARD_MIN.width + SPACE && area.height >= CARD_MIN.height + SPACE ? area : windowArea();
-  const quote = element.querySelector('blockquote')!;
-  const { scrollTop } = quote;
   element.style.maxWidth = `${room.width - SPACE}px`;
-  element.style.maxHeight = `${Math.min(CARD_MAX_HEIGHT, room.height - SPACE)}px`;
-  let placed = moveBeside(element, passage);
-  if (!placed) {
+  // The height is worked out without trying it on the card: resizing it every
+  // frame would stop the quote from scrolling.
+  const fullHeight = Math.min(CARD_MAX_HEIGHT, room.height - SPACE);
+  const quote = element.querySelector('blockquote')!;
+  const wanted = Math.min(fullHeight, element.offsetHeight + quote.scrollHeight - quote.clientHeight);
+  const width = element.offsetWidth;
+  const where = locate(passage);
+  let maxHeight = fullHeight;
+  let spot = where && spotFor(where, room, { width, height: wanted });
+  if (where && !spot) {
     // A toolbar across the middle may still leave enough above or below it.
     const band = Math.max(
       0,
       ...toolbars().flatMap((bar) => [bar.y - room.y - SPACE, room.y + room.height - bar.y - bar.height - SPACE]),
     );
-    if (band >= CARD_MIN.height && band < element.offsetHeight) {
-      element.style.maxHeight = `${band}px`;
-      placed = moveBeside(element, passage);
+    if (band >= CARD_MIN.height && band < wanted) {
+      spot = spotFor(where, room, { width, height: band });
+      if (spot) maxHeight = band;
     }
   }
-  quote.scrollTop = scrollTop;
-  if (placed) return;
+  element.style.maxHeight = `${maxHeight}px`;
+  if (spot) return moveTo(element, spot);
   // A new card with nowhere to go starts in the far corner, not wherever it fell.
   element.style.left ||= `${room.x + room.width}px`;
   element.style.top ||= `${room.y + room.height}px`;
@@ -49,17 +54,19 @@ function keepInside(element: HTMLElement, area: Rect): void {
  */
 export function moveBeside(element: HTMLElement, passage: Passage): boolean {
   const where = locate(passage);
-  if (!where) return false;
-  const spot = place({
-    ...where,
-    obstacles: toolbars(),
-    viewport: chatArea(),
-    size: { width: element.offsetWidth, height: element.offsetHeight },
-  });
-  if (!spot) return false;
-  element.style.left = `${spot.x}px`;
-  element.style.top = `${spot.y}px`;
-  return true;
+  const size = { width: element.offsetWidth, height: element.offsetHeight };
+  const spot = where && spotFor(where, chatArea(), size);
+  if (spot) moveTo(element, spot);
+  return spot !== null;
+}
+
+function spotFor(where: Where, area: Rect, size: { width: number; height: number }) {
+  return place({ ...where, obstacles: toolbars(), viewport: area, size });
+}
+
+function moveTo(element: HTMLElement, { x, y }: { x: number; y: number }): void {
+  element.style.left = `${x}px`;
+  element.style.top = `${y}px`;
 }
 
 const rectOf = (of: Element | Range): Rect => of.getBoundingClientRect();

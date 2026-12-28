@@ -165,3 +165,51 @@ test('in a chat area both narrow and short, the card shrinks to stay clear of th
   await askButton(page).click();
   await expectCardInChat(page, 550, 320);
 });
+
+test('in a window too narrow for the card to sit in the chat, it still goes beside the passage', async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 800 });
+  await select(page, '#water', 'slowly');
+  const passage = await selectionBox(page);
+  await askButton(page).click();
+
+  await expect(card(page)).toBeVisible();
+  const box = await boxOf(card(page));
+  const gap = Math.max(box.y - passage.bottom, passage.y - box.bottom);
+  expect(gap, 'far from the passage').toBeGreaterThanOrEqual(0);
+  expect(gap, 'far from the passage').toBeLessThan(10);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.right).toBeLessThanOrEqual(430);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.bottom).toBeLessThanOrEqual(800);
+});
+
+/** Scrolls the quote smoothly and with the wheel, expecting both to get where they are going. */
+async function expectQuoteScrolls(page: Page) {
+  await quote(page).evaluate((q) => q.scrollTo({ top: 150, behavior: 'smooth' }));
+  await expect.poll(() => quote(page).evaluate((q) => q.scrollTop), { timeout: 2000 }).toBe(150);
+  await quote(page).hover();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => quote(page).evaluate((q) => q.scrollTop), { timeout: 2000 }).toBe(250);
+}
+
+test('a long quote can be scrolled smoothly', async ({ page }) => {
+  await page.locator('#water').evaluate((p) => (p.textContent = 'Water them slowly. '.repeat(150)));
+  await page.locator('#water').click({ clickCount: 3 });
+  await askButton(page).click();
+  await expectQuoteScrolls(page);
+});
+
+test('a long quote can be scrolled in a card squeezed beside a toolbar', async ({ page }) => {
+  await page.setViewportSize({ width: 550, height: 800 });
+  await page.addStyleTag({ content: '#scroller { height: 320px !important; }' });
+  await page.locator('#water').evaluate((p) => (p.textContent = 'Water them slowly. '.repeat(150)));
+  await page.locator('#water').click({ clickCount: 3 });
+  await page.evaluate(() => {
+    const toolbar = document.body.appendChild(document.createElement('div'));
+    toolbar.setAttribute('role', 'toolbar');
+    toolbar.style.cssText = 'position: fixed; left: 290px; top: 150px; width: 201px; height: 36px';
+    toolbar.textContent = 'Reply';
+  });
+  await askButton(page).click();
+  await expectQuoteScrolls(page);
+});
