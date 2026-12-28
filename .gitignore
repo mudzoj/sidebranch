@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env*
+
+# Local AI setup, not shared
+.claude/
+CLAUDE.md
+WORKFLOW.md
+KICKOFF.md
+.review/
+
+# Playwright output
+test-results/
+playwright-report/
+blob-report/
