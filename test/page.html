@@ -1,0 +1,15 @@
+<!doctype html><html data-mode="light"><head><meta charset="utf-8"><title>Stand-in for claude.ai</title><style>
+body{margin:0;background:#faf9f5;color:#262521;font:16px/1.6 Georgia,serif}
+#scroll{height:100vh;overflow-y:auto}#col{max-width:680px;margin:0 auto;padding:32px 20px 160px;transform:translateX(-120px)}
+@media(max-width:1100px){#col{transform:none}}
+[data-testid=user-message]{background:#ece9df;border-radius:12px;padding:10px 16px;margin:24px 0 24px auto;width:fit-content}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #dedbd1;padding:8px;text-align:left}
+#box{position:fixed;bottom:0;left:0;right:0;height:90px;background:#fff;border-top:1px solid #dedbd1;padding:16px}
+</style></head><body><div id="scroll"><div id="col"></div></div><div id="box">Reply to Claude...</div><script>
+const T=[["u","<p>How do I wire RS-422 between two boards?</p>"],
+["a","<p>Use twisted pair, one pair per direction. <button>Copy</button></p><h3>What changes with transceivers</h3><table><thead><tr><th>Topic</th><th>Detail</th></tr></thead><tbody><tr><td>Noise</td><td>It hits both wires about equally.</td></tr><tr><td>Small ground shifts</td><td>RS-422 tolerates roughly ±7 V between the two ends.</td></tr></tbody></table><pre><code class='language-c'>uart_init(2000000);\n</code></pre>"],
+["u","<p>My cable is 40 metres long, by the way.</p>"],
+["a","<p>At 40 metres, keep it to a few megabaud and terminate with 100 ohms.</p><ul><li>Terminate at the receiver</li><li>Share a ground wire</li></ul><p style='height:900px'>More detail follows.</p>"]];
+document.getElementById("col").innerHTML=T.map(([r,h])=>r==="u"?`<div data-testid="user-message">${h}</div>`:`<div><div class="font-claude-response">${h}</div></div>`).join("");
+document.addEventListener("keydown",()=>{window.stolen=(window.stolen||0)+1});
+</script></body></html>

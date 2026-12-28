@@ -1,0 +1,49 @@
+:host {
+  --panel: #fff; --text: #262521; --muted: #6b6860; --line: #dedbd1; --soft: #f1efe8; --accent: #2f6f5e; --on: #fff; --bad: #a93226;
+  all: initial; position: fixed; inset: 0 auto auto 0; width: 0; height: 0; z-index: 2147483000;
+}
+:host(.dark) { --panel: #30302d; --text: #f1efe8; --muted: #b0aca1; --line: #4b4943; --soft: #3d3c38; --accent: #7cc4ae; --on: #14231e; --bad: #f0988c; }
+* { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+button { font-size: 13px; line-height: 1.2; cursor: pointer; border: 0; background: none; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.ask { position: fixed; padding: 7px 12px; border-radius: 8px; background: var(--accent); color: var(--on); font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.marker { position: fixed; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 9px; background: var(--accent); color: var(--on); font-size: 10px; font-weight: 600; }
+
+.card { position: fixed; display: flex; flex-direction: column; max-height: min(560px, calc(100vh - 32px)); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.14); font-size: 14px; line-height: 1.5; }
+header { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); }
+.quote { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
+.icon { width: 28px; height: 28px; border-radius: 6px; font-size: 18px; color: var(--muted); }
+.icon:hover { background: var(--soft); color: var(--text); }
+
+.body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px; }
+.body > :first-child { margin-top: 12px; } .body > * { margin-bottom: 12px; }
+.user { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.said { max-width: 90%; padding: 7px 11px; border-radius: 10px; background: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hint { font-size: 12px; color: var(--muted); }
+.error { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--bad); }
+
+.answer { overflow-wrap: anywhere; }
+.answer > :first-child { margin-top: 0; } .answer > :last-child { margin-bottom: 0; }
+.answer p, .answer ul, .answer ol, .answer pre, .answer table, .answer blockquote { margin: 0 0 9px; }
+.answer h1, .answer h2, .answer h3, .answer h4 { margin: 12px 0 5px; font-size: 14px; }
+.answer ul, .answer ol { padding-left: 20px; }
+.answer a { color: var(--accent); }
+.answer code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--soft); padding: 1px 4px; border-radius: 4px; }
+.answer pre { overflow-x: auto; padding: 9px 11px; border-radius: 8px; background: var(--soft); } .answer pre code { padding: 0; background: none; }
+.answer table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 13px; }
+.answer th, .answer td { padding: 4px 8px; border: 1px solid var(--line); text-align: left; }
+.answer blockquote { padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); }
+
+footer { padding: 10px 12px; }
+.body:not(:empty) + footer { border-top: 1px solid var(--line); }
+textarea { display: block; width: 100%; resize: none; border: 0; outline: 0; padding: 2px; background: none; color: inherit; font-size: 14px; line-height: 1.5; }
+textarea:focus-visible { outline: 0; } /* the card's border shows focus instead */
+.card:has(textarea:focus) { border-color: var(--accent); }
+textarea::placeholder { color: var(--muted); }
+.actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; } .space { flex: 1; }
+.primary, .danger { padding: 7px 12px; border-radius: 8px; font-weight: 600; background: var(--accent); color: var(--on); }
+.danger { background: var(--bad); color: var(--panel); }
+.plain { padding: 7px 8px; border-radius: 8px; color: var(--muted); } .plain:hover { background: var(--soft); color: var(--text); }
+.note { margin-top: 6px; color: var(--bad); }
