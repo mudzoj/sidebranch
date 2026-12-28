@@ -1,5 +1,5 @@
 import { createCard } from './card.ts';
-import { keepInWindow, moveBeside } from './geometry.ts';
+import { moveBeside, moveCard } from './geometry.ts';
 import { isIntact, readPassage, type Passage } from './passage.ts';
 import { styles } from './styles.ts';
 import { keepNotice, noticeIfUnrecognised } from './unrecognised.ts';
@@ -40,7 +40,7 @@ function follow() {
   if (!offered && !card && !noticeUp) return;
   if (offered) ask.style.visibility = moveBeside(ask, offered) ? '' : 'hidden';
   // An open card stays put while its passage is out of view, so it can still be read.
-  if (card && !moveBeside(card.element, card.passage)) keepInWindow(card.element);
+  if (card) moveCard(card.element, card.passage);
   frame = requestAnimationFrame(follow);
 }
 
@@ -80,7 +80,8 @@ for (const type of ['keydown', 'keypress', 'keyup'] as const) {
       const releaseOfOurs = type === 'keyup' && swallowed.delete(event.code);
       if (ours && type === 'keydown') swallowed.add(event.code);
       if (ours || releaseOfOurs) event.stopImmediatePropagation();
-      if (type === 'keydown' && event.key === 'Escape') closeCard();
+      // Esc while composing with an input method belongs to the composition.
+      if (type === 'keydown' && event.key === 'Escape' && !event.isComposing) closeCard();
     },
     true,
   );
@@ -103,7 +104,7 @@ function update() {
     follow();
   } else {
     ask.remove();
-    if (!dragging && selection?.toString().trim()) noticeIfUnrecognised(selection, showNotice);
+    if (!dragging && selection) noticeIfUnrecognised(selection, showNotice);
   }
 }
 
@@ -131,16 +132,14 @@ addEventListener(
   },
   true,
 );
-for (const type of ['pointerup', 'pointercancel'] as const) {
-  addEventListener(
-    type,
-    () => {
-      // Only drags that began on the page, wherever they are released.
-      if (!dragging) return;
-      dragging = false;
-      // The selection is only final once the browser has handled the release.
-      setTimeout(update);
-    },
-    true,
-  );
+function endDrag() {
+  // Only drags that began on the page, wherever they are released.
+  if (!dragging) return;
+  dragging = false;
+  // The selection is only final once the browser has handled the release.
+  setTimeout(update);
 }
+addEventListener('pointerup', endDrag, true);
+addEventListener('pointercancel', endDrag, true);
+// The release never arrives if the window loses focus mid-drag.
+addEventListener('blur', endDrag);

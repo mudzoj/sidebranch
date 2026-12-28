@@ -88,3 +88,13 @@ test('releasing a drag over the open card ends the drag', async ({ page }) => {
   await page.evaluate(() => getSelection()!.selectAllChildren(document.querySelector('#outro')!));
   await expect(askButton(page)).toBeVisible();
 });
+
+test('a drag whose release never arrives does not leave later selections ignored', async ({ page }) => {
+  const line = (await page.locator('#water').boundingBox())!;
+  await page.mouse.move(line.x + 2, line.y + 12);
+  await page.mouse.down();
+  // As after Alt+Tab mid-drag: the window loses focus and no release is ever seen.
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.evaluate(() => getSelection()!.selectAllChildren(document.querySelector('#outro')!));
+  await expect(askButton(page)).toBeVisible();
+});

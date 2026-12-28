@@ -22,11 +22,17 @@ export function place({ selection, reply, obstacles, viewport, size }: Placement
   const endX = selection.x + selection.width - size.width;
   const under = (r: Rect) => r.y + r.height + GAP;
   const over = (r: Rect) => r.y - size.height - GAP;
+  const around = [selection, ...obstacles];
   const candidates = [
     { x: reply.x + reply.width + GAP, y: level },
-    ...[selection, ...obstacles].flatMap((r) => [
+    ...around.flatMap((r) => [
       { x: endX, y: under(r) },
       { x: endX, y: over(r) },
+    ]),
+    // Beside, for when there is no room above or below.
+    ...around.flatMap((r) => [
+      { x: r.x + r.width + GAP, y: level },
+      { x: r.x - size.width - GAP, y: level },
     ]),
   ];
   const clamp = (value: number, from: number, length: number, own: number) =>
@@ -39,7 +45,10 @@ export function place({ selection, reply, obstacles, viewport, size }: Placement
   const clearOf = (rects: Rect[]) =>
     inWindow.find(
       (spot) =>
+        spot.x >= viewport.x + EDGE &&
+        spot.y >= viewport.y + EDGE &&
         spot.x + size.width <= viewport.x + viewport.width - EDGE &&
+        spot.y + size.height <= viewport.y + viewport.height - EDGE &&
         rects.every((r) => !overlaps({ ...spot, ...size }, r)),
     );
   // Covering some of the passage beats not showing at all; covering the toolbar never does.

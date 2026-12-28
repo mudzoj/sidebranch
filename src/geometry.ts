@@ -2,12 +2,45 @@ import { TOOLBAR, TRANSCRIPT } from './page-markers.ts';
 import { isIntact, type Passage } from './passage.ts';
 import { place, type Rect } from './placement.ts';
 
-/** Nudges a fixed-position element back inside a window that has shrunk around it. */
-export function keepInWindow(element: HTMLElement): void {
-  const { clientWidth, clientHeight } = document.documentElement;
+const CARD_MAX_HEIGHT = 360;
+/** Below this the chat area can't usefully hold the card, so the window has to. */
+const CARD_MIN = { width: 200, height: 120 };
+const SPACE = 8;
+
+/** Sizes an open card to the space there is, and puts it beside its passage or leaves it where it was. */
+export function moveCard(element: HTMLElement, passage: Passage): void {
+  const area = chatArea();
+  const room =
+    area.width >= CARD_MIN.width + SPACE && area.height >= CARD_MIN.height + SPACE ? area : windowArea();
+  const quote = element.querySelector('blockquote')!;
+  const { scrollTop } = quote;
+  element.style.maxWidth = `${room.width - SPACE}px`;
+  element.style.maxHeight = `${Math.min(CARD_MAX_HEIGHT, room.height - SPACE)}px`;
+  let placed = moveBeside(element, passage);
+  if (!placed) {
+    // A toolbar across the middle may still leave enough above or below it.
+    const band = Math.max(
+      0,
+      ...toolbars().flatMap((bar) => [bar.y - room.y - SPACE, room.y + room.height - bar.y - bar.height - SPACE]),
+    );
+    if (band >= CARD_MIN.height && band < element.offsetHeight) {
+      element.style.maxHeight = `${band}px`;
+      placed = moveBeside(element, passage);
+    }
+  }
+  quote.scrollTop = scrollTop;
+  if (placed) return;
+  // A new card with nowhere to go starts in the far corner, not wherever it fell.
+  element.style.left ||= `${room.x + room.width}px`;
+  element.style.top ||= `${room.y + room.height}px`;
+  keepInside(element, room);
+}
+
+/** Nudges a fixed-position element back inside an area that has shrunk around it. */
+function keepInside(element: HTMLElement, area: Rect): void {
   const { x, y, width, height } = element.getBoundingClientRect();
-  element.style.left = `${Math.max(0, Math.min(x, clientWidth - width))}px`;
-  element.style.top = `${Math.max(0, Math.min(y, clientHeight - height))}px`;
+  element.style.left = `${Math.max(area.x, Math.min(x, area.x + area.width - width))}px`;
+  element.style.top = `${Math.max(area.y, Math.min(y, area.y + area.height - height))}px`;
 }
 
 /**
@@ -19,7 +52,7 @@ export function moveBeside(element: HTMLElement, passage: Passage): boolean {
   if (!where) return false;
   const spot = place({
     ...where,
-    obstacles: [...document.querySelectorAll(TOOLBAR)].map(rectOf).filter((rect) => rect.width > 0),
+    obstacles: toolbars(),
     viewport: chatArea(),
     size: { width: element.offsetWidth, height: element.offsetHeight },
   });
@@ -30,6 +63,13 @@ export function moveBeside(element: HTMLElement, passage: Passage): boolean {
 }
 
 const rectOf = (of: Element | Range): Rect => of.getBoundingClientRect();
+
+const toolbars = () => [...document.querySelectorAll(TOOLBAR)].map(rectOf).filter((rect) => rect.width > 0);
+
+function windowArea(): Rect {
+  const { clientWidth, clientHeight } = document.documentElement;
+  return { x: 0, y: 0, width: clientWidth, height: clientHeight };
+}
 
 interface Where {
   selection: Rect;
@@ -60,9 +100,9 @@ function shift({ selection, reply }: Where, by: Rect, sign: 1 | -1): Where {
 
 /** The part of the window where the chat scrolls, without its scrollbar. */
 function chatArea(): Rect {
-  const { clientWidth, clientHeight } = document.documentElement;
+  const { width: clientWidth, height: clientHeight } = windowArea();
   const scroller = document.querySelector(TRANSCRIPT)?.parentElement;
-  if (!scroller) return { x: 0, y: 0, width: clientWidth, height: clientHeight };
+  if (!scroller) return windowArea();
   const rect = scroller.getBoundingClientRect();
   const x = Math.max(0, rect.x);
   const y = Math.max(0, rect.y);

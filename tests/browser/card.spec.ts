@@ -1,4 +1,5 @@
 import { askButton, boxOf, card, drag, expect, overlaps, quote, quoteText, select, selectAcross, selectionBox, test } from './harness.ts';
+import type { Locator, Page } from '@playwright/test';
 
 test('Ask opens a card beside the text quoting the passage', async ({ page }) => {
   await select(page, '#water', 'slowly in the morning');
@@ -85,27 +86,82 @@ test('selecting text inside the card changes nothing', async ({ page }) => {
   expect(await quoteText(page)).toBe('slowly in the morning');
 });
 
+/** Expects clear contrast, and a surface that matches the colour scheme. */
+async function expectReadable(surface: Locator, scheme: 'light' | 'dark', textIn?: string) {
+  const { text, background } = await surface.evaluate((element, textIn) => {
+    const lightness = (colour: string) => {
+      const [r, g, b] = colour.match(/\d+/g)!.map(Number);
+      return (0.2126 * r! + 0.7152 * g! + 0.0722 * b!) / 255;
+    };
+    const style = getComputedStyle(textIn ? element.querySelector(textIn)! : element);
+    return { text: lightness(style.color), background: lightness(getComputedStyle(element).backgroundColor) };
+  }, textIn);
+  expect(Math.abs(text - background)).toBeGreaterThan(0.6);
+  expect(background > 0.5).toBe(scheme === 'light');
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`the button and card are readable in ${scheme} mode, whatever the page's styles`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await select(page, '#water', 'slowly in the morning');
-    await askButton(page).click();
     await page.addStyleTag({
       content: `button, blockquote, header { display: none !important; }
         div, span, button, blockquote, header { color: red !important; font-size: 2px !important; }`,
     });
+    // Selected without the mouse, as the page's styles leave the text too small to drag across.
+    await page.evaluate(() => getSelection()!.selectAllChildren(document.querySelector('#water')!));
+    await expect(askButton(page)).toBeVisible();
+    await expect(askButton(page)).toHaveCSS('font-size', '14px');
+    await expectReadable(askButton(page), scheme);
+
+    await askButton(page).click();
     await expect(card(page).getByRole('button', { name: 'Close' })).toBeVisible();
     await expect(quote(page)).toHaveCSS('font-size', '14px');
-
-    const { text, background } = await card(page).evaluate((element) => {
-      const lightness = (colour: string) => {
-        const [r, g, b] = colour.match(/\d+/g)!.map(Number);
-        return (0.2126 * r! + 0.7152 * g! + 0.0722 * b!) / 255;
-      };
-      const style = getComputedStyle(element.querySelector('blockquote')!);
-      return { text: lightness(style.color), background: lightness(getComputedStyle(element).backgroundColor) };
-    });
-    expect(Math.abs(text - background)).toBeGreaterThan(0.6);
-    expect(background > 0.5).toBe(scheme === 'light');
+    await expectReadable(card(page), scheme, 'blockquote');
   });
 }
+
+/** The card inside the chat area (right of the sidebar) and clear of the toolbar. */
+async function expectCardInChat(page: Page, width: number, bottom: number) {
+  await expect(async () => {
+    const box = await boxOf(card(page));
+    expect(box.x).toBeGreaterThanOrEqual(232);
+    expect(box.right).toBeLessThanOrEqual(width);
+    expect(box.y).toBeGreaterThan(0);
+    expect(box.bottom).toBeLessThanOrEqual(bottom);
+    for (const toolbar of await page.getByRole('toolbar').all()) {
+      expect(overlaps(box, await boxOf(toolbar))).toBe(false);
+    }
+  }).toPass({ timeout: 2000 });
+}
+
+test('in a chat area narrower than the card, the card shrinks to fit it', async ({ page }) => {
+  await page.setViewportSize({ width: 550, height: 800 });
+  await select(page, '#water', 'slowly');
+  await askButton(page).click();
+  await expectCardInChat(page, 550, 800);
+});
+
+test('in a chat area shorter than the card, the card shrinks to fit it', async ({ page }) => {
+  await page.addStyleTag({ content: '#scroller { height: 300px !important; }' });
+  await page.locator('#water').evaluate((p) => (p.textContent = 'Water them slowly. '.repeat(80)));
+  await page.locator('#water').click({ clickCount: 3 });
+  await askButton(page).click();
+  await expectCardInChat(page, 1104, 300);
+});
+
+test('in a chat area both narrow and short, the card shrinks to stay clear of the toolbar', async ({ page }) => {
+  await page.setViewportSize({ width: 550, height: 800 });
+  await page.addStyleTag({ content: '#scroller { height: 320px !important; }' });
+  // A long enough quote that the card wants all the height there is.
+  await page.locator('#water').evaluate((p) => (p.textContent = 'Water them slowly. '.repeat(40)));
+  await page.locator('#water').click({ clickCount: 3 });
+  // A toolbar that stays put, across the middle of the chat.
+  await page.evaluate(() => {
+    const toolbar = document.body.appendChild(document.createElement('div'));
+    toolbar.setAttribute('role', 'toolbar');
+    toolbar.style.cssText = 'position: fixed; left: 290px; top: 150px; width: 201px; height: 36px';
+    toolbar.textContent = 'Reply';
+  });
+  await askButton(page).click();
+  await expectCardInChat(page, 550, 320);
+});

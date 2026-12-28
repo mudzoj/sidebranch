@@ -60,3 +60,31 @@ test('a card too big to sit clear of the passage still shows, clear of the toolb
   assert.ok(!overlaps({ ...spot, ...card }, toolbar), 'overlaps the toolbar');
   assert.ok(spot.x >= 4 && spot.x + card.width <= 696 && spot.y >= 4 && spot.y + card.height <= 296);
 });
+
+test('never offers a spot that runs off any side of the viewport', () => {
+  const area = { x: 232, y: 0, width: 318, height: 300 };
+  const passage = { x: 300, y: 100, width: 100, height: 20 };
+  const column = { x: 248, y: 0, width: 286, height: 300 };
+  for (const oversized of [{ width: 320, height: 200 }, { width: 200, height: 320 }]) {
+    assert.equal(place({ selection: passage, reply: column, obstacles: [], viewport: area, size: oversized }), null);
+  }
+});
+
+test('does not use the margin when the reply is scrolled off to the left', () => {
+  const scrolled = { x: -700, y: 7, width: 736, height: 989 };
+  const partly = place({ selection: { ...selection, x: 120 }, reply: scrolled, obstacles: [], viewport: { ...viewport, x: 100 }, size });
+  assert.ok(partly);
+  assert.ok(partly.x >= 104, `x ${partly.x}`);
+});
+
+for (const [name, area, passage, toolbar] of [
+  ['a passage on one line', { x: 0, y: 0, width: 700, height: 600 }, { x: 100, y: 324, width: 300, height: 24 }, { x: 116, y: 280, width: 201, height: 36 }],
+  ['a tall passage', { x: 232, y: 0, width: 700, height: 600 }, { x: 300, y: 200, width: 500, height: 200 }, { x: 400, y: 260, width: 201, height: 36 }],
+] as const) {
+  test(`finds the free space beside the toolbar, for ${name}`, () => {
+    const card = { width: 320, height: 360 };
+    const spot = place({ selection: passage, reply: area, obstacles: [toolbar], viewport: area, size: card });
+    assert.ok(spot, 'nowhere found');
+    assert.ok(!overlaps({ ...spot, ...card }, toolbar), 'overlaps the toolbar');
+  });
+}

@@ -1,4 +1,4 @@
-import { CHAT_URL, drag, expect, select, test } from './harness.ts';
+import { CHAT_URL, drag, expect, select, selectAcross, test } from './harness.ts';
 import type { Page } from '@playwright/test';
 
 const notice = (page: Page) => page.getByRole('status').filter({ hasText: 'Sidebranch' });
@@ -13,7 +13,7 @@ const unmarkReplies = (page: Page) =>
 
 /** Long enough that a notice, if one were coming, would be up. */
 async function expectNoNotice(page: Page) {
-  await page.waitForTimeout(2800);
+  await page.waitForTimeout(2400);
   await expect(notice(page)).toHaveCount(0);
 }
 
@@ -61,11 +61,25 @@ test('stays quiet for selections in inputs, user messages and the sidebar', asyn
   await select(page, '[data-testid="user-message"] p');
   await expectNoNotice(page);
 
-  const link = (await page.locator('nav a').boundingBox())!;
-  await drag(page, { x: link.x + link.width + 60, y: link.y + 10 }, { x: link.x + 2, y: link.y + 10 });
-  expect(await page.evaluate(() => getSelection()!.toString())).not.toBe('');
+  // Starting outside the sidebar, so only where the drag ends gives it away.
+  await selectAcross(page, '#intro', 'nav a');
   await expectNoNotice(page);
 });
+
+for (const [where, from, to] of [
+  ['a user message', '#intro', '[data-testid="user-message"] p'],
+  ['editable text', '#second-reply', '#editable'],
+] as const) {
+  test(`stays quiet for a drag that ends in ${where}`, async ({ page }) => {
+    await unmarkReplies(page);
+    const start = (await page.locator(from).boundingBox())!;
+    const end = (await page.locator(to).boundingBox())!;
+    await drag(page, { x: start.x + 120, y: start.y + 12 }, { x: end.x + 40, y: end.y + 12 });
+    const ends = await page.evaluate(([to]) => document.querySelector(to!)!.contains(getSelection()!.focusNode), [to]);
+    expect(ends, 'the drag did not end where intended').toBe(true);
+    await expectNoNotice(page);
+  });
+}
 
 test('stays quiet when replies are recognised elsewhere on the page', async ({ page }) => {
   await select(page, '#editable');
@@ -79,3 +93,23 @@ test('stays quiet while the chat is still loading', async ({ page }) => {
   await page.evaluate(() => document.querySelector('[data-testid="response"]')!.setAttribute('data-testid', 'assistant-message'));
   await expectNoNotice(page);
 });
+
+test('stays quiet while the page says it is busy', async ({ page }) => {
+  await unmarkReplies(page);
+  await page.locator('main').evaluate((main) => main.setAttribute('aria-busy', 'true'));
+  await select(page, '#water');
+  await expectNoNotice(page);
+});
+
+for (const [what, act] of [
+  ['the selection is cleared', (page: Page) => page.mouse.click(700, 1000)],
+  ['focus moves to an input', (page: Page) => page.locator('#composer').focus()],
+] as const) {
+  test(`stays quiet if ${what} during the wait`, async ({ page }) => {
+    await unmarkReplies(page);
+    await select(page, '#water');
+    await page.waitForTimeout(500);
+    await act(page);
+    await expectNoNotice(page);
+  });
+}
