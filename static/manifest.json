@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Sidebranch",
+  "version": "0.1.0",
+  "minimum_chrome_version": "123",
+  "description": "Unofficial extension for claude.ai: highlight part of a reply and ask about it beside the text.",
+  "content_scripts": [
+    {
+      "matches": ["https://claude.ai/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+import { createCard } from './card.ts';
+import { keepInWindow, moveBeside } from './geometry.ts';
+import { isIntact, readPassage, type Passage } from './passage.ts';
+import { styles } from './styles.ts';
+import { keepNotice, noticeIfUnrecognised } from './unrecognised.ts';
+
+const host = document.createElement('sidebranch-root');
+const root = host.attachShadow({ mode: 'open' });
+const style = document.createElement('style');
+style.textContent = styles;
+root.append(style);
+const ask = document.createElement('button');
+ask.type = 'button';
+ask.className = 'ask';
+ask.textContent = 'Ask';
+
+let dragging = false;
+let offered: Passage | null = null;
+let frame = 0;
+type Card = ReturnType<typeof createCard> & { passage: Passage; returnTo: HTMLElement | null };
+let card: Card | null = null;
+
+// claude.ai moves between chats without reloading, through history calls that an
+// isolated content script can't observe, so compare addresses here instead.
+function dropOtherChats() {
+  if (offered && offered.chat !== location.pathname) {
+    offered = null;
+    ask.remove();
+  }
+  if (card && card.passage.chat !== location.pathname) closeCard();
+}
+
+// The chat scrolls inside its own element, the window resizes, Claude's toolbar
+// arrives late and replies grow as they stream. Checking once a frame, only
+// while something of ours is showing, covers all of them.
+function follow() {
+  cancelAnimationFrame(frame);
+  dropOtherChats();
+  const noticeUp = keepNotice();
+  if (!offered && !card && !noticeUp) return;
+  if (offered) ask.style.visibility = moveBeside(ask, offered) ? '' : 'hidden';
+  // An open card stays put while its passage is out of view, so it can still be read.
+  if (card && !moveBeside(card.element, card.passage)) keepInWindow(card.element);
+  frame = requestAnimationFrame(follow);
+}
+
+function closeCard() {
+  if (!card) return;
+  const { element, returnTo } = card;
+  const hadFocus = root.activeElement !== null;
+  element.remove();
+  card = null;
+  if (hadFocus && returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+}
+
+function openCard(passage: Passage) {
+  // A second card replaces the first, and still hands focus back to the page.
+  const returnTo = card ? card.returnTo : (document.activeElement as HTMLElement | null);
+  card?.element.remove();
+  card = { passage, returnTo, ...createCard(passage) };
+  card.close.addEventListener('click', closeCard);
+  offered = null;
+  ask.remove();
+  // Also sends Claude's selection toolbar away.
+  getSelection()?.removeAllRanges();
+  mount(card.element);
+  follow();
+  card.close.focus({ preventScroll: true });
+}
+
+// Keys pressed in our UI are ours, not the page's shortcuts. This listens on
+// window in the capture phase from document_start, so it runs before the page's.
+const swallowed = new Set<string>();
+for (const type of ['keydown', 'keypress', 'keyup'] as const) {
+  addEventListener(
+    type,
+    (event) => {
+      const ours = event.composedPath().includes(host);
+      // The release of a key that closed the card lands outside it.
+      const releaseOfOurs = type === 'keyup' && swallowed.delete(event.code);
+      if (ours && type === 'keydown') swallowed.add(event.code);
+      if (ours || releaseOfOurs) event.stopImmediatePropagation();
+      if (type === 'keydown' && event.key === 'Escape') closeCard();
+    },
+    true,
+  );
+}
+
+// Pressing the button must not clear the selection it is about.
+ask.addEventListener('mousedown', (event) => event.preventDefault());
+ask.addEventListener('click', () => {
+  if (offered) openCard(offered);
+});
+
+function update() {
+  const selection = getSelection();
+  const passage = !dragging && selection ? readPassage(selection) : null;
+  // A redraw also empties the selection, but that isn't the user clearing it.
+  if (!passage && !dragging && offered && selection?.isCollapsed && !isIntact(offered)) return;
+  offered = passage;
+  if (offered) {
+    mount(ask);
+    follow();
+  } else {
+    ask.remove();
+    if (!dragging && selection?.toString().trim()) noticeIfUnrecognised(selection, showNotice);
+  }
+}
+
+function mount(element: HTMLElement) {
+  if (!host.isConnected) document.body.append(host);
+  root.append(element);
+}
+
+function showNotice(notice: HTMLElement) {
+  mount(notice);
+  follow();
+}
+
+document.addEventListener('selectionchange', update);
+addEventListener(
+  'pointerdown',
+  (event) => {
+    if (event.button !== 0 || event.composedPath().includes(host)) return;
+    dragging = true;
+    // Pressing elsewhere dismisses a button that outlived a redraw.
+    if (offered && !isIntact(offered)) {
+      offered = null;
+      ask.remove();
+    }
+  },
+  true,
+);
+for (const type of ['pointerup', 'pointercancel'] as const) {
+  addEventListener(
+    type,
+    () => {
+      // Only drags that began on the page, wherever they are released.
+      if (!dragging) return;
+      dragging = false;
+      // The selection is only final once the browser has handled the release.
+      setTimeout(update);
+    },
+    true,
+  );
+}

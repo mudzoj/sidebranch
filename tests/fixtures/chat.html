@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<!--
+  Stand-in for a claude.ai chat, copying the nesting measured on the live page on
+  2026-12-28. All text is invented.
+  Assumptions, not seen live:
+  - data-is-streaming="true" while a reply streams (only "false" was observed).
+  - the nesting inside a user message's row (only its data-testid was matched).
+  - the sidebar being a <nav>.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Fake chat</title>
+<style>
+  html, body { margin: 0; height: 100%; font: 16px/24px sans-serif; }
+  body { overflow: hidden; }
+  #clip, #clip > div { height: 100%; }
+  #clip { overflow: clip; }
+  #clip > div, #column, #main { position: relative; }
+  nav { position: absolute; left: 0; top: 0; width: 232px; }
+  #column { margin-left: 232px; height: 100%; }
+  #column > div, main { height: 100%; }
+  main { position: relative; }
+  #scroller { height: 100%; overflow-y: auto; }
+  article { width: 768px; max-width: 100%; box-sizing: border-box; margin: 0 auto; padding: 8px 16px; }
+  [data-testid="assistant-message"] { position: relative; }
+  [data-testid="user-message"] { background: #eee; padding: 8px; }
+  pre { background: #f4f4f4; padding: 8px; }
+  p { margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<div id="clip"><div>
+  <nav><a href="/chat/other">Pruning roses</a></nav>
+  <div id="column"><div>
+    <main data-testid="chat-column">
+      <div id="scroller">
+        <div data-testid="transcript-list" role="feed">
+          <div>
+            <div data-testid="transcript-row" data-index="0">
+              <article role="article" data-message-count="3" data-message-position="1">
+                <div data-testid="user-message"><p>How should I look after tomato plants?</p></div>
+              </article>
+            </div>
+            <div data-testid="transcript-row" data-index="1">
+              <article role="article" data-message-count="3" data-message-position="2">
+                <div data-testid="assistant-message" data-is-streaming="false"><div><div><div><div><div>
+                  <p id="intro">Tomatoes like a warm, sheltered spot with deep soil.</p>
+                  <p id="water">Water them slowly in the morning so the roots drink before the heat.</p>
+                  <ul>
+                    <li id="first-item">Pinch out side shoots weekly</li>
+                    <li id="second-item">Tie stems loosely to canes</li>
+                  </ul>
+                  <pre><code id="code">feed = "potash"
+if flowers:
+    feed_weekly(feed)</code></pre>
+                  <p id="outro">Pick fruit while it is still firm.</p>
+                </div></div></div></div></div></div>
+              </article>
+            </div>
+            <div data-testid="transcript-row" data-index="2">
+              <article role="article" data-message-count="3" data-message-position="3">
+                <div data-testid="assistant-message" data-is-streaming="false"><div><div><div><div><div>
+                  <p id="second-reply">Basil grows happily beside them.</p>
+                  <div contenteditable="true" id="editable">A note you can edit</div>
+                </div></div></div></div></div></div>
+              </article>
+            </div>
+          </div>
+          <div style="height: 1600px"></div>
+        </div>
+      </div>
+    </main>
+    <textarea id="composer" style="position: absolute; bottom: 8px; left: 80px; width: 600px">Draft reply text</textarea>
+  </div></div>
+</div></div>
+<script>
+  // Claude's own selection toolbar: a fixed box on body, 8px above the selection.
+  // It arrives late, so it lands after anything that reacts to the selection at once.
+  (() => {
+    let box, timer;
+    const remove = () => { box?.remove(); box = undefined; };
+    const offer = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        remove();
+        const selection = getSelection();
+        if (!selection || selection.isCollapsed || !selection.toString().trim()) return;
+        const rect = selection.getRangeAt(0).getBoundingClientRect();
+        box = document.createElement('div');
+        const bar = box.appendChild(document.createElement('div'));
+        bar.style.cssText = 'position: fixed; width: 201px; height: 36px; background: #222';
+        bar.style.left = rect.x + 16 + 'px';
+        bar.style.top = rect.y - 44 + 'px';
+        const toolbar = bar.appendChild(document.createElement('div'));
+        toolbar.setAttribute('role', 'toolbar');
+        const button = (label) => Object.assign(document.createElement('button'), { textContent: label });
+        const more = Object.assign(document.createElement('div'), { style: 'display: inline' });
+        more.append(button('Read aloud'));
+        toolbar.append(button('Reply'), more);
+        document.body.append(box);
+      }, 250);
+    };
+    addEventListener('mouseup', offer);
+    addEventListener('keyup', offer);
+  })();
+</script>
+</body>
+</html>
