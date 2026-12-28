@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Sidebranch",
+  "version": "0.0.0",
+  "description": "Highlight any part of an AI reply, ask about it in a side thread, and come right back. Works on claude.ai.",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage"],
+  "host_permissions": ["https://api.anthropic.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://claude.ai/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ],
+  "action": { "default_title": "Sidebranch settings" },
+  "options_ui": { "page": "options.html", "open_in_tab": true }
+}
