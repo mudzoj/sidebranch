@@ -1,6 +1,6 @@
 import { TOOLBAR, TRANSCRIPT } from './page-markers.ts';
 import { isIntact, type Passage } from './passage.ts';
-import { place, type Rect } from './placement.ts';
+import { place, placeAsk, toolbarFor, type Rect } from './placement.ts';
 
 const CARD_MAX_HEIGHT = 360;
 /** Below this the chat area can't usefully hold the card, so the window has to. */
@@ -49,13 +49,18 @@ function keepInside(element: HTMLElement, area: Rect): void {
 }
 
 /**
- * Moves a fixed-position element beside its passage. Returns false, leaving the
- * element where it was, when there is nowhere sensible to put it.
+ * Moves the Ask button beside Claude's toolbar, or by the passage if there is
+ * none. Returns false when it shouldn't show: there is nowhere sensible, or
+ * `waiting` is set and the toolbar hasn't turned up yet.
  */
-export function moveBeside(element: HTMLElement, passage: Passage): boolean {
+export function moveAsk(element: HTMLElement, passage: Passage, waiting: boolean): boolean {
   const where = locate(passage);
+  if (!where) return false;
+  const { selection } = where;
+  const obstacles = toolbars();
+  if (waiting && !toolbarFor(selection, obstacles)) return false;
   const size = { width: element.offsetWidth, height: element.offsetHeight };
-  const spot = where && spotFor(where, chatArea(), size);
+  const spot = placeAsk({ selection, obstacles, viewport: chatArea(), size });
   if (spot) moveTo(element, spot);
   return spot !== null;
 }

@@ -15,6 +15,31 @@ export interface Placement {
 
 const GAP = 4;
 const EDGE = 4;
+/** How far from the selection a toolbar can be and still belong to it. Claude's was measured 8px away. */
+const NEAR = 24;
+
+/** The toolbar that came up for this selection. Claude adds it at the end of the page, so the last match wins. */
+export function toolbarFor(selection: Rect, toolbars: Rect[]): Rect | undefined {
+  const { x, y, width, height } = selection;
+  const around = { x: x - NEAR, y: y - NEAR, width: width + 2 * NEAR, height: height + 2 * NEAR };
+  return toolbars.findLast((toolbar) => overlaps(toolbar, around));
+}
+
+/** Beside Claude's selection toolbar if there is one, otherwise next to the selection. */
+export function placeAsk({ selection, obstacles, viewport, size }: Omit<Placement, 'reply'>): { x: number; y: number } | null {
+  if (!overlaps(selection, viewport)) return null;
+  const toolbar = toolbarFor(selection, obstacles);
+  if (toolbar) {
+    const y = Math.round(toolbar.y + toolbar.height / 2 - size.height / 2);
+    const beside = [
+      { x: toolbar.x + toolbar.width + GAP, y },
+      { x: toolbar.x - size.width - GAP, y },
+    ].find((spot) => fits({ ...spot, ...size }, viewport, [selection, ...obstacles]));
+    if (beside) return beside;
+  }
+  // A reply as wide as the window leaves no margin, so only spots by the text are considered.
+  return place({ selection, reply: viewport, obstacles, viewport, size });
+}
 
 export function place({ selection, reply, obstacles, viewport, size }: Placement): { x: number; y: number } | null {
   if (!overlaps(selection, viewport)) return null;
@@ -43,16 +68,20 @@ export function place({ selection, reply, obstacles, viewport, size }: Placement
     y: clamp(y, viewport.y, viewport.height, size.height),
   }));
   const clearOf = (rects: Rect[]) =>
-    inWindow.find(
-      (spot) =>
-        spot.x >= viewport.x + EDGE &&
-        spot.y >= viewport.y + EDGE &&
-        spot.x + size.width <= viewport.x + viewport.width - EDGE &&
-        spot.y + size.height <= viewport.y + viewport.height - EDGE &&
-        rects.every((r) => !overlaps({ ...spot, ...size }, r)),
-    );
+    inWindow.find((spot) => fits({ ...spot, ...size }, viewport, rects));
   // Covering some of the passage beats not showing at all; covering the toolbar never does.
   return clearOf([selection, ...obstacles]) ?? clearOf(obstacles) ?? null;
+}
+
+/** Inside the viewport, and clear of everything in `rects`. */
+function fits(box: Rect, viewport: Rect, rects: Rect[]): boolean {
+  return (
+    box.x >= viewport.x + EDGE &&
+    box.y >= viewport.y + EDGE &&
+    box.x + box.width <= viewport.x + viewport.width - EDGE &&
+    box.y + box.height <= viewport.y + viewport.height - EDGE &&
+    rects.every((r) => !overlaps(box, r))
+  );
 }
 
 function overlaps(a: Rect, b: Rect): boolean {

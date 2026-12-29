@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { place, type Rect } from '../../src/placement.ts';
+import { place, placeAsk, type Rect } from '../../src/placement.ts';
 
 const viewport = { x: 0, y: 0, width: 1104, height: 1222 };
 const reply = { x: 300, y: 7, width: 736, height: 989 };
@@ -88,3 +88,19 @@ for (const [name, area, passage, toolbar] of [
     assert.ok(!overlaps({ ...spot, ...card }, toolbar), 'overlaps the toolbar');
   });
 }
+
+const claudes = { x: 500, y: 676, width: 201, height: 36 };
+
+test("Ask goes right of Claude's toolbar, on its line", () => {
+  assert.deepEqual(placeAsk({ selection, obstacles: [claudes], viewport, size }), { x: 705, y: 680 });
+});
+
+test("Ask goes left of Claude's toolbar when there is no room on its right", () => {
+  const narrow = { ...viewport, width: 740 };
+  assert.deepEqual(placeAsk({ selection, obstacles: [claudes], viewport: narrow, size }), { x: 440, y: 680 });
+});
+
+test('Ask ignores toolbars elsewhere on the page', () => {
+  const elsewhere = { x: 300, y: 1100, width: 201, height: 36 };
+  assert.deepEqual(placeAsk({ selection, obstacles: [elsewhere], viewport, size }), { x: 542, y: 743 });
+});

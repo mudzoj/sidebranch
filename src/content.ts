@@ -1,5 +1,5 @@
 import { createCard } from './card.ts';
-import { moveBeside, moveCard } from './geometry.ts';
+import { moveAsk, moveCard } from './geometry.ts';
 import { isIntact, readPassage, type Passage } from './passage.ts';
 import { styles } from './styles.ts';
 import { keepNotice, noticeIfUnrecognised } from './unrecognised.ts';
@@ -16,6 +16,9 @@ ask.textContent = 'Ask';
 
 let dragging = false;
 let offered: Passage | null = null;
+/** How long Ask waits for Claude's toolbar, so that it doesn't appear and then jump. */
+const TOOLBAR_WAIT_MS = 400;
+let offeredAt = 0;
 let frame = 0;
 type Card = ReturnType<typeof createCard> & { passage: Passage; returnTo: HTMLElement | null };
 let card: Card | null = null;
@@ -38,7 +41,7 @@ function follow() {
   dropOtherChats();
   const noticeUp = keepNotice();
   if (!offered && !card && !noticeUp) return;
-  if (offered) ask.style.visibility = moveBeside(ask, offered) ? '' : 'hidden';
+  if (offered) ask.style.visibility = moveAsk(ask, offered, performance.now() - offeredAt < TOOLBAR_WAIT_MS) ? '' : 'hidden';
   // An open card stays put while its passage is out of view, so it can still be read.
   if (card) moveCard(card.element, card.passage);
   frame = requestAnimationFrame(follow);
@@ -100,6 +103,7 @@ function update() {
   if (!passage && !dragging && offered && selection?.isCollapsed && !isIntact(offered)) return;
   offered = passage;
   if (offered) {
+    offeredAt = performance.now();
     mount(ask);
     follow();
   } else {

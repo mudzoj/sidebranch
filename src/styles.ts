@@ -18,7 +18,7 @@ button {
   z-index: 2147483647;
   box-sizing: border-box;
   width: 52px;
-  height: 28px;
+  height: 36px;
   padding: 0;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
 }

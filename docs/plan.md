@@ -18,7 +18,7 @@ be intuitive enough to promote on LinkedIn and pitch as a real Claude feature.
 | Context | Send the text of the whole current chat, as far as it has been seen, plus the highlight. | Answers can use the full conversation. |
 | Incomplete chats | Collect messages as the user scrolls. Show what is included ("12 messages, text only") and warn about known gaps, images or files. Never claim "full chat" when unsure. No automatic scrolling. | The page may unload distant messages, and scrolling for the user loses their place. |
 | Long chats, no key | If the chat doesn't fit in the link, copy it and say "Paste, then send". Never trim silently. | Keeps the full-context rule. |
-| Placement | A card in the page beside the text, opened by our own Ask button. The button must not cover Claude's toolbar. | Inserting into Claude's toolbar would break when it changes. |
+| Placement | A card in the page beside the text, opened by our own Ask button. The button sits right beside Claude's selection toolbar, without covering it. | Inserting into Claude's toolbar would break when it changes. |
 | Main chat | Nothing is sent back to it. | Keeping it clean is the point. |
 | Saving | In this browser only, with delete and no syncing. If a passage can't be found with confidence, show no highlight but keep the thread in a list. | A missing highlight is better than a wrong one. |
 | Browser | Desktop Chrome only. | One tested promise. Edge and Brave may work but aren't claimed. |

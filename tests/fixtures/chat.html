@@ -80,20 +80,27 @@ if flowers:
   (() => {
     let box, timer;
     const remove = () => { box?.remove(); box = undefined; };
+    // That it keeps up with scrolling and resizing is assumed, not measured.
+    const follow = () => {
+      if (!box) return;
+      if (getSelection().isCollapsed) return remove();
+      const rect = getSelection().getRangeAt(0).getBoundingClientRect();
+      box.firstChild.style.left = rect.x + 16 + 'px';
+      box.firstChild.style.top = rect.y - 44 + 'px';
+    };
     const offer = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
         remove();
         const selection = getSelection();
         if (!selection || selection.isCollapsed || !selection.toString().trim()) return;
-        const rect = selection.getRangeAt(0).getBoundingClientRect();
         box = document.createElement('div');
         const bar = box.appendChild(document.createElement('div'));
         bar.style.cssText = 'position: fixed; width: 201px; height: 36px; background: #222';
-        bar.style.left = rect.x + 16 + 'px';
-        bar.style.top = rect.y - 44 + 'px';
+        follow();
         const toolbar = bar.appendChild(document.createElement('div'));
         toolbar.setAttribute('role', 'toolbar');
+        toolbar.style.height = '36px';
         const button = (label) => Object.assign(document.createElement('button'), { textContent: label });
         const more = Object.assign(document.createElement('div'), { style: 'display: inline' });
         more.append(button('Read aloud'));
@@ -103,6 +110,8 @@ if flowers:
     };
     addEventListener('mouseup', offer);
     addEventListener('keyup', offer);
+    addEventListener('scroll', follow, true);
+    addEventListener('resize', follow);
   })();
 </script>
 </body>

@@ -93,7 +93,8 @@ export async function selectAcross(page: Page, first: string, last: string) {
 /** Asserts that something is selected and, once the page has settled, there is still no Ask button. */
 export async function expectNoAsk(page: Page) {
   expect(await page.evaluate(() => getSelection()!.toString().length), 'nothing was selected').toBeGreaterThan(0);
-  await page.waitForTimeout(400);
+  // Longer than Ask waits for Claude's toolbar.
+  await page.waitForTimeout(700);
   await expect(askButton(page)).toHaveCount(0);
 }
 

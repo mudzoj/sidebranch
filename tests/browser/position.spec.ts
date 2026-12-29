@@ -1,23 +1,37 @@
 import { askButton, boxOf, expect, overlaps, select, selectionBox, test } from './harness.ts';
 import type { Page } from '@playwright/test';
 
-/** True when the button's middle is within a few pixels of the selected line's. */
-async function expectLevel(page: Page) {
+/** Ask is immediately right of Claude's toolbar, on the same line, and off the selected text. */
+async function expectBesideToolbar(page: Page) {
   await expect(async () => {
+    await expect(askButton(page)).toBeVisible({ timeout: 100 });
     const button = await boxOf(askButton(page));
-    const selection = await selectionBox(page);
-    expect(Math.abs(button.y + button.height / 2 - (selection.y + selection.height / 2))).toBeLessThan(3);
-  }).toPass({ timeout: 2000 });
+    const toolbar = await boxOf(page.getByRole('toolbar'));
+    expect(button.x - toolbar.right).toBe(4);
+    expect(Math.abs(button.y + button.height / 2 - (toolbar.y + toolbar.height / 2))).toBeLessThan(2);
+    expect(overlaps(button, await selectionBox(page))).toBe(false);
+  }).toPass({ timeout: 3000 });
 }
 
-test('at 1104px Ask fits in the margin right of the reply, level with the selection', async ({ page }) => {
+test("Ask appears right beside Claude's toolbar, without jumping there", async ({ page }) => {
   await select(page, '#water', 'slowly in the morning');
+  await expect(askButton(page)).toBeVisible();
+  const first = await boxOf(askButton(page));
+  await expectBesideToolbar(page);
+  await page.waitForTimeout(500);
+  expect(await boxOf(askButton(page))).toEqual(first);
+});
+
+test('Ask still appears by the selection when no toolbar turns up', async ({ page }) => {
+  // The fake toolbar only answers to the mouse and keyboard.
+  await page.evaluate(() => getSelection()!.selectAllChildren(document.querySelector('#water')!));
+  await expect(askButton(page)).toBeVisible();
+  await expect(page.getByRole('toolbar')).toHaveCount(0);
   const button = await boxOf(askButton(page));
-  const reply = await boxOf(page.getByTestId('assistant-message').first());
-  expect(reply.right).toBe(1036);
-  expect(button.x).toBeGreaterThanOrEqual(1036);
-  expect(button.right).toBeLessThanOrEqual(1104);
-  await expectLevel(page);
+  const selection = await selectionBox(page);
+  expect(button.y - selection.bottom).toBeGreaterThanOrEqual(0);
+  expect(button.y - selection.bottom).toBeLessThan(12);
+  expect(button.right).toBeLessThanOrEqual(selection.right + 1);
 });
 
 /** A toolbar like Claude's that turns up, after Ask, exactly where Ask is. */
@@ -37,6 +51,7 @@ test('Ask moves out of the way of a toolbar that appears after it', async ({ pag
   await page.setViewportSize({ width: 900, height: 900 });
   await select(page, '#water', 'slowly in the morning');
   await expect(page.getByRole('toolbar')).toBeVisible();
+  await expect(askButton(page)).toBeVisible();
   await toolbarLandsOn(page, await boxOf(askButton(page)));
 
   await expect(async () => {
@@ -51,22 +66,21 @@ test('Ask moves out of the way of a toolbar that appears after it', async ({ pag
 
 test('Ask stays with the passage as the chat scrolls, and hides when it leaves', async ({ page }) => {
   await select(page, '#water', 'slowly in the morning');
+  await expectBesideToolbar(page);
   const before = await boxOf(askButton(page));
   await page.mouse.wheel(0, 40);
   await expect.poll(async () => (await boxOf(askButton(page))).y).toBe(before.y - 40);
-  await expectLevel(page);
+  await expectBesideToolbar(page);
 
   await page.mouse.wheel(0, 600);
   await expect(askButton(page)).toBeHidden();
   await page.mouse.wheel(0, -640);
   await expect(askButton(page)).toBeVisible();
-  await expectLevel(page);
+  await expectBesideToolbar(page);
 });
 
 test('Ask follows the passage when the window is resized', async ({ page }) => {
   await select(page, '#water', 'slowly in the morning');
   await page.setViewportSize({ width: 1400, height: 900 });
-  const reply = page.getByTestId('assistant-message').first();
-  await expect.poll(async () => (await boxOf(askButton(page))).x - (await boxOf(reply)).right).toBe(4);
-  await expectLevel(page);
+  await expectBesideToolbar(page);
 });

@@ -64,8 +64,13 @@ test('an open card is unaffected by redraws', async ({ page }) => {
 
 test('after a redraw, Ask still scrolls with the chat and a click elsewhere dismisses it', async ({ page }) => {
   await select(page, '#water', 'slowly in the morning');
-  const before = await boxOf(askButton(page));
+  await expect(askButton(page)).toBeVisible();
   await redraws['its paragraphs'](page);
+  // With the selection gone, scrolling sends the toolbar away and Ask settles by the text.
+  await page.mouse.wheel(0, 10);
+  await expect(page.getByRole('toolbar')).toHaveCount(0);
+  await page.waitForTimeout(200);
+  const before = await boxOf(askButton(page));
   await page.mouse.wheel(0, 40);
   await expect.poll(async () => (await boxOf(askButton(page))).y).toBe(before.y - 40);
 
