@@ -1,15 +1,18 @@
-import { askForAnswer } from './answer.ts';
+import { anchorOf, findAnchor, type Found } from './anchor.ts';
 import { createCard } from './card.ts';
 import { createCollector } from './collector.ts';
 import { buildDraft, chatText } from './draft.ts';
-import type { Exchange } from './exchange.ts';
-import { moveAsk, moveCard } from './geometry.ts';
+import { moveAsk, moveCard, moveList, moveSide } from './geometry.ts';
+import { createHighlights } from './highlights.ts';
 import { openNewChat, receiveDraft, UPDATED } from './handover.ts';
 import { isKeyMessage, type KeyMessage, type SettingsRequest } from './messages.ts';
 import { createDraftNotice } from './notice.ts';
 import { isIntact, readPassage, type Passage } from './passage.ts';
+import { createSideList } from './side-list.ts';
 import { styles } from './styles.ts';
-import { describeContext } from './transcript.ts';
+import { isRunning, type Anchor, type Thread } from './thread.ts';
+import { createThreads } from './threads.ts';
+import { describeContext, describeThread } from './transcript.ts';
 import { keepNotice, noticeIfUnrecognised } from './unrecognised.ts';
 
 const host = document.createElement('sidebranch-root');
@@ -27,22 +30,125 @@ let offered: Passage | null = null;
 /** How long Ask waits for Claude's toolbar, so that it doesn't appear and then jump. */
 const TOOLBAR_WAIT_MS = 400;
 let offeredAt = 0;
+/** Where the offered passage is, noted while the selection is there to be read. */
+let offeredAnchor: Anchor | null = null;
 let frame = 0;
 type Card = ReturnType<typeof createCard> & {
-  passage: Passage;
+  /** The chat it was opened in. */
+  chat: string;
+  /** The passage as the user saw it. */
+  text: string;
+  /** Where the passage is on the page, or null if it can't be found. */
+  passage: Passage | null;
+  /** Noted when the card opened, as the page may redraw before anything is asked. */
+  anchor: Anchor | null;
   returnTo: HTMLElement | null;
-  /** The last question asked here, and its answer. */
-  exchange: Exchange | null;
-  /** Ends the request for the answer on its way, if there is one. */
-  stop: (() => void) | null;
+  /** Its thread, once something has been asked. */
+  thread: Thread | null;
 };
 let card: Card | null = null;
-const collector = createCollector(describe);
+const collector = createCollector(() => {
+  repaint();
+  describe();
+});
+const threads = createThreads(changed);
+const highlights = createHighlights();
+/** The chat's threads, as they come on the page. */
+const threadsHere = () =>
+  threads
+    .of(location.pathname)
+    .sort((a, b) => (a.anchor.position ?? Infinity) - (b.anchor.position ?? Infinity) || a.anchor.start - b.anchor.start);
+
+const side = createSideList({
+  threads: threadsHere,
+  open(thread) {
+    repaint();
+    // Asked for, so the chat may be scrolled to it.
+    highlights.where(thread)?.range.startContainer.parentElement!.scrollIntoView({ block: 'center' });
+    openThread(thread, side.button);
+  },
+  remove(thread) {
+    threads.remove(thread);
+    if (card?.thread === thread) putAway();
+    repaint();
+  },
+  restore(thread) {
+    threads.add(thread);
+    repaint();
+  },
+  discard: (thread) => threads.stop(thread),
+});
+side.button.addEventListener('click', () => {
+  if (side.open) return side.close(false);
+  mount(side.panel);
+  side.show();
+  moveList(side.panel, side.button);
+});
+
+/** How often the button looks for a better place, as the page's controls come and go. */
+const PLACE_EVERY_MS = 250;
+let placedAt = 0;
+
+/** Shows the button while this chat has threads. */
+function showSide() {
+  if (!threadsHere().length && !side.open) return side.button.remove();
+  side.count();
+  if (side.button.isConnected && performance.now() - placedAt < PLACE_EVERY_MS) return;
+  placedAt = performance.now();
+  // Before the card, which belongs on top.
+  if (!side.button.isConnected) {
+    mount(side.button);
+    if (card) root.append(card.element);
+  }
+  side.button.style.visibility = moveSide(side.button, card?.element ?? null) ? '' : 'hidden';
+}
+
+/** The chat whose threads are highlighted. */
+let painted = location.pathname;
+/** The thread whose highlight is under the pointer. */
+let pointed: Thread | null = null;
+function point(thread: Thread | null) {
+  pointed = thread;
+  host.toggleAttribute('data-over', thread !== null);
+}
+
+/** Highlights the threads of the chat on screen, and no other's. */
+function repaint() {
+  painted = location.pathname;
+  highlights.paint(threads.of(painted));
+  // The highlight under the pointer may be gone, with the pointer staying where it is.
+  if (pointed && !highlights.where(pointed)) point(null);
+  showSide();
+  if (card?.thread) {
+    const found = highlights.where(card.thread);
+    card.lost(!found);
+    // The page may have redrawn the passage since the card was opened.
+    if (found && !(card.passage && isIntact(card.passage))) card.passage = passageAt(found, card.thread);
+  }
+}
+
+const passageAt = ({ reply, range }: Found, thread: Thread): Passage => ({
+  reply,
+  range: range.cloneRange(),
+  selected: range.toString(),
+  text: thread.passage,
+  chat: thread.chat,
+});
 
 function describe() {
   if (!card) return;
+  // With a key, a thread goes on sending the chat it started with.
+  if (card.thread && hasKey) return card.describe(card.thread.context);
   const transcript = collector.transcript();
   card.describe(transcript ? describeContext(transcript) : '');
+}
+
+/** A thread's turns have changed. */
+function changed(thread: Thread) {
+  if (card?.thread === thread) return card.show(thread);
+  if (isRunning(thread.turns.at(-1)) || thread.turns.at(-1)!.state === 'stopped') return;
+  thread.unread = true;
+  repaint();
 }
 
 // claude.ai moves between chats without reloading, through history calls that an
@@ -52,7 +158,12 @@ function dropOtherChats() {
     offered = null;
     ask.remove();
   }
-  if (card && card.passage.chat !== location.pathname) closeCard();
+  if (card && card.chat !== location.pathname) closeCard();
+  threads.leave(location.pathname);
+  if (painted !== location.pathname) {
+    side.close(false);
+    repaint();
+  }
 }
 
 // The chat scrolls inside its own element, the window resizes, Claude's toolbar
@@ -62,20 +173,31 @@ function follow() {
   cancelAnimationFrame(frame);
   dropOtherChats();
   const noticeUp = keepNotice();
-  if (!offered && !card && !noticeUp) return;
+  // Before the loop may stop: it has a button to take away too.
+  showSide();
+  if (!offered && !card && !noticeUp && !threads.any() && !side.open) return;
   if (offered) ask.style.visibility = moveAsk(ask, offered, performance.now() - offeredAt < TOOLBAR_WAIT_MS) ? '' : 'hidden';
   // An open card stays put while its passage is out of view, so it can still be read.
   if (card) moveCard(card.element, card.passage);
   frame = requestAnimationFrame(follow);
 }
 
+/** Takes the card off the page. Its thread, and any answer on its way, carry on. */
+function putAway() {
+  if (!card) return;
+  if (card.thread) {
+    card.thread.unsent = card.question.value;
+    card.thread.scroll = card.view.log.scrollTop;
+  }
+  card.element.remove();
+  card = null;
+}
+
 function closeCard() {
   if (!card) return;
-  const { element, returnTo } = card;
+  const { returnTo } = card;
   const hadFocus = root.activeElement !== null;
-  card.stop?.();
-  element.remove();
-  card = null;
+  putAway();
   if (hadFocus && returnTo?.isConnected) returnTo.focus({ preventScroll: true });
 }
 
@@ -86,6 +208,7 @@ let checking: Promise<void> = Promise.resolve();
 function setKey(has: boolean) {
   hasKey = has;
   card?.keyed(has);
+  describe();
 }
 
 async function checkKey() {
@@ -98,34 +221,24 @@ async function checkKey() {
   }
 }
 
-/** Asks the question in the box, and shows the answer in the card as it arrives. */
-function answer(asked: Card, question: string) {
-  asked.stop?.();
-  asked.fail('');
+/** A thread about the card's passage, with the chat as it is now. */
+function startThread(asked: Card): Thread {
   collector.refresh();
-  const exchange: Exchange = { passage: asked.passage.text, question, answer: '', state: 'waiting', problem: null };
-  asked.exchange = exchange;
-  asked.show(exchange);
-  const update = (change: Partial<Exchange>) => {
-    Object.assign(exchange, change);
-    asked.show(exchange);
+  const transcript = collector.transcript();
+  const thread: Thread = {
+    id: crypto.randomUUID(),
+    chat: asked.chat,
+    passage: asked.text,
+    anchor: asked.anchor!,
+    transcript: chatText(transcript),
+    context: describeThread(transcript),
+    turns: [],
+    unsent: '',
+    unread: false,
+    scroll: 0,
   };
-  asked.stop = askForAnswer(
-    { question, passage: exchange.passage, chat: chatText(collector.transcript()) },
-    {
-      text: (more) => update({ answer: exchange.answer + more, state: 'answering' }),
-      done: () => update({ state: 'done' }),
-      failed: (problem) => update({ state: 'failed', problem }),
-    },
-  );
-}
-
-/** Stops the answer on its way, keeping what has arrived. */
-function stopAnswer(asked: Card) {
-  asked.stop?.();
-  if (!asked.exchange) return;
-  asked.exchange.state = 'stopped';
-  asked.show(asked.exchange);
+  threads.add(thread);
+  return thread;
 }
 
 /** Enter or Ask: answers here with a key, and in a new chat without. */
@@ -133,10 +246,19 @@ async function submit() {
   const asked = card;
   if (!asked || !asked.question.value.trim()) return;
   await checking;
+  // The page may have moved to another chat since the last frame.
+  dropOtherChats();
   if (card !== asked) return;
   if (!hasKey) return send();
-  answer(asked, asked.question.value);
-  asked.question.select();
+  const question = asked.question.value;
+  if (!question.trim()) return;
+  asked.fail('');
+  asked.thread ??= startThread(asked);
+  // Refused while an answer is on its way, leaving the question in the box.
+  if (!threads.ask(asked.thread, question)) return;
+  asked.question.value = '';
+  repaint();
+  describe();
 }
 
 let sending = false;
@@ -148,12 +270,16 @@ async function send() {
   sending = true;
   asked.fail('');
   collector.refresh();
-  const draft = buildDraft(asked.question.value, asked.passage.text, collector.transcript());
+  const draft = buildDraft(asked.question.value, asked.text, collector.transcript());
   const problem = await openNewChat(draft);
   sending = false;
   if (card !== asked) return;
   if (problem) asked.fail(problem);
-  else closeCard();
+  else {
+    // The question has gone with it.
+    asked.question.value = '';
+    closeCard();
+  }
 }
 
 function openSettings() {
@@ -163,32 +289,106 @@ function openSettings() {
   chrome.runtime.sendMessage(request).catch(() => card?.fail(UPDATED));
 }
 
-function openCard(passage: Passage) {
+/** The thread about exactly the passage at `anchor`, if there is one. */
+function threadAt(chat: string, anchor: Anchor): Thread | null {
+  const here = threads.of(chat);
+  highlights.paint(here);
+  const selected = findAnchor(anchor);
+  if (!selected) return null;
+  return (
+    here.find((thread) => {
+      const found = highlights.where(thread);
+      return found?.reply === selected.reply && found.start === selected.start && thread.anchor.text === anchor.text;
+    }) ?? null
+  );
+}
+
+/** Opens a card on a passage just selected, or on a thread kept from before. */
+function openCard(
+  passage: Passage | null,
+  thread: Thread | null = passage && threadAt(passage.chat, offeredAnchor!),
+  from = document.activeElement as HTMLElement | null,
+) {
+  side.close(false);
   // A second card replaces the first, and still hands focus back to the page.
-  const returnTo = card ? card.returnTo : (document.activeElement as HTMLElement | null);
-  card?.stop?.();
-  card?.element.remove();
-  const opened: Card = { passage, returnTo, exchange: null, stop: null, ...createCard(passage) };
+  const returnTo = card ? card.returnTo : from;
+  putAway();
+  const text = thread?.passage ?? passage!.text;
+  const chat = thread?.chat ?? passage!.chat;
+  const anchor = thread?.anchor ?? offeredAnchor;
+  const opened: Card = { chat, text, passage, anchor, returnTo, thread, ...createCard(text) };
   card = opened;
-  opened.view.stop.addEventListener('click', () => stopAnswer(opened));
-  opened.view.retry.addEventListener('click', () => answer(opened, opened.exchange!.question));
+  opened.view.stop.addEventListener('click', () => threads.stop(opened.thread!));
+  opened.view.retry.addEventListener('click', () => threads.retry(opened.thread!));
   opened.view.settings.addEventListener('click', openSettings);
-  card.keyed(hasKey);
+  opened.keyed(hasKey);
   checking = checkKey();
-  card.ask.addEventListener('click', submit);
-  card.close.addEventListener('click', closeCard);
-  card.send.addEventListener('click', send);
-  card.settings.addEventListener('click', openSettings);
+  opened.ask.addEventListener('click', submit);
+  opened.close.addEventListener('click', closeCard);
+  opened.send.addEventListener('click', send);
+  opened.settings.addEventListener('click', openSettings);
   offered = null;
   ask.remove();
   // Also sends Claude's selection toolbar away.
   getSelection()?.removeAllRanges();
-  mount(card.element);
+  mount(opened.element);
+  const unread = thread?.unread;
+  if (thread) {
+    thread.unread = false;
+    opened.question.value = thread.unsent;
+    opened.show(thread);
+  }
   collector.refresh();
+  repaint();
   describe();
   follow();
-  card.question.focus({ preventScroll: true });
+  // Now that the card has its size.
+  if (thread) opened.view.log.scrollTop = unread ? opened.view.log.scrollHeight : thread.scroll;
+  opened.question.focus({ preventScroll: true });
 }
+
+/** Reopens a thread from its highlight or the list. */
+function openThread(thread: Thread, from?: HTMLElement) {
+  if (card?.thread === thread) return card.question.focus({ preventScroll: true });
+  const found = highlights.where(thread);
+  openCard(found && passageAt(found, thread), thread, from);
+}
+
+/** What has its own use for a click. */
+const CLICKABLE = 'a, button, input, textarea, select, label, summary, [role="button"], [contenteditable]:not([contenteditable="false"])';
+
+/** The thread whose highlight a press at this point would open. */
+function threadUnder({ clientX, clientY, target }: MouseEvent): Thread | null {
+  if (!(target instanceof Element) || target === host || target.closest(CLICKABLE)) return null;
+  return highlights.at(clientX, clientY, target);
+}
+
+/** Where the button went down, to tell a click from a drag. */
+let pressed = { x: 0, y: 0 };
+
+addEventListener(
+  'click',
+  (event) => {
+    // The second click of a double click is selecting, and a script's is nobody's.
+    if (!event.isTrusted || event.button !== 0 || event.detail > 1 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 4) return;
+    if (!getSelection()?.isCollapsed) return;
+    dropOtherChats();
+    const thread = threadUnder(event);
+    if (thread) openThread(thread);
+  },
+  true,
+);
+
+// A highlight can't set the pointer itself; page.css does when our element says so.
+addEventListener(
+  'mousemove',
+  (event) => {
+    if (!threads.any()) return;
+    point(event.buttons === 0 && painted === location.pathname ? threadUnder(event) : null);
+  },
+  true,
+);
 
 // Keys pressed in our UI are ours, not the page's shortcuts. This listens on
 // window in the capture phase from document_start, so it runs before the page's.
@@ -209,7 +409,10 @@ for (const type of ['keydown', 'keypress', 'keyup'] as const) {
         void submit();
       }
       // Esc while composing with an input method belongs to the composition.
-      if (type === 'keydown' && event.key === 'Escape' && !event.isComposing) closeCard();
+      if (type === 'keydown' && event.key === 'Escape' && !event.isComposing) {
+        if (side.open) side.close(true);
+        else closeCard();
+      }
     },
     true,
   );
@@ -228,6 +431,7 @@ function update() {
   if (!passage && !dragging && offered && selection?.isCollapsed && !isIntact(offered)) return;
   offered = passage;
   if (offered) {
+    offeredAnchor = anchorOf(offered);
     offeredAt = performance.now();
     mount(ask);
     follow();
@@ -257,6 +461,9 @@ addEventListener(
   'pointerdown',
   (event) => {
     if (event.button !== 0 || event.composedPath().includes(host)) return;
+    // A press elsewhere puts the list away.
+    side.close(false);
+    pressed = { x: event.clientX, y: event.clientY };
     dragging = true;
     // Pressing elsewhere dismisses a button that outlived a redraw.
     if (offered && !isIntact(offered)) {

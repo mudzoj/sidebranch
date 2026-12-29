@@ -65,6 +65,12 @@ function holderOf(element: Element): Element | null {
   return row ? (row.querySelector(ARTICLE) ?? row) : element.closest(MESSAGE);
 }
 
+/** The place in the chat of the message `element` is in, counted from 1, or null if the page doesn't say. */
+export function messagePosition(element: Element): number | null {
+  const holder = holderOf(element);
+  return holder && position(holder);
+}
+
 /** What a holder showed, enough to tell later whether it still shows the same. */
 interface Mark {
   /** Enough of its text to tell it from another chat's. */

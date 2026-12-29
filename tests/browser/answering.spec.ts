@@ -1,4 +1,4 @@
-import { addKey, askButton, askInCard, askCard, answer, boxOf, select, card, quote, expect, KEY, keyBox, openButton, openCard, openSettings, questionBox, test } from './harness.ts';
+import { addKey, asked, conversation, askButton, askInCard, askCard, answer, boxOf, select, card, quote, expect, KEY, keyBox, openButton, openCard, openSettings, questionBox, test } from './harness.ts';
 
 test('with a key, Enter answers inside the card, under the quote', async ({ page, api }) => {
   await addKey(page);
@@ -8,8 +8,9 @@ test('with a key, Enter answers inside the card, under the quote', async ({ page
   await expect(answer(page)).toHaveText('Morning water soaks in before the heat.');
   await expect(answer(page)).not.toContainText('SECRET THOUGHTS');
 
-  // The question stays, ready to change or ask again.
-  await expect(questionBox(page)).toHaveValue('Why the morning?');
+  // The question shows above its answer, and the box is ready for the next.
+  await expect(asked(page)).toHaveText(['Why the morning?']);
+  await expect(questionBox(page)).toHaveValue('');
   await expect(askCard(page)).toBeVisible();
   await expect(openButton(page)).toBeVisible();
   await expect(card(page).getByRole('button', { name: 'Get answers here instead' })).toBeHidden();
@@ -28,7 +29,7 @@ test('with a key, Enter answers inside the card, under the quote', async ({ page
   expect(chat.cache_control).toEqual({ type: 'ephemeral' });
   expect(chat.text).toContain('(3 messages, text only):');
   expect(chat.text).toContain('How should I look after tomato plants?');
-  expect(ask.cache_control).toBeUndefined();
+  expect(ask.cache_control).toEqual({ type: 'ephemeral' });
   expect(ask.text).toContain('> slowly in the morning');
   expect(ask.text).toContain('Why the morning?');
 });
@@ -51,22 +52,6 @@ test('a card already open picks up a key being added or removed', async ({ page 
   await page.bringToFront();
   await expect(link).toBeVisible();
   await expect(askCard(page)).toBeHidden();
-});
-
-test('asking again replaces the answer, and the chat is sent byte for byte the same', async ({ page, api }) => {
-  await addKey(page);
-  await askInCard(page, 'Why the morning?');
-  await expect(answer(page)).toHaveText('Morning water soaks in before the heat.');
-  api.reply({ steps: [{ text: 'Twice a week.' }] });
-  await questionBox(page).fill('How often?');
-  await askCard(page).click();
-  await expect(answer(page)).toHaveText('Twice a week.');
-
-  const [first, second] = api.asked().map((request) => request.body);
-  expect(second.system).toBe(first.system);
-  expect(second.messages[0].content[0]).toEqual(first.messages[0].content[0]);
-  expect(second.messages[0].content[1].text).toContain('How often?');
-  expect(second.messages).toHaveLength(1);
 });
 
 test('the chosen model is the one asked, with no fallback for Haiku', async ({ page, api }) => {
@@ -120,7 +105,7 @@ test('the answer is followed only while the reader is at its end', async ({ page
   await addKey(page);
   api.reply({ steps: [{ text: lines(0, 60) }, { hold: true }, { text: lines(60, 90) }, { hold: true }, { text: lines(90, 120) }] });
   await askInCard(page);
-  const box = answer(page);
+  const box = conversation(page);
   const fromEnd = () => box.evaluate((box) => box.scrollHeight - box.scrollTop - box.clientHeight);
   await expect(box).toContainText('Line 59.');
   await expect.poll(fromEnd).toBeLessThan(2);
@@ -148,7 +133,7 @@ test('the passage shrinks to two lines once there is an answer, which gets the r
   const after = (await boxOf(quote(page))).height;
   expect(after).toBeLessThan(before);
   expect(after).toBeLessThan(55);
-  expect((await boxOf(answer(page))).height).toBeGreaterThan(200);
+  expect((await boxOf(conversation(page))).height).toBeGreaterThan(200);
 });
 
 for (const [width, height] of [

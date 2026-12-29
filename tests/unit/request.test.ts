@@ -12,6 +12,7 @@ test('the chat comes first and is cached; the passage and question follow it', (
   assert.deepEqual(chat, { type: 'text', text: 'THE CHAT', cache_control: { type: 'ephemeral' } });
   assert.deepEqual(ask, {
     type: 'text',
+    cache_control: { type: 'ephemeral' },
     text: "The passage I'm asking about, from that chat:\n\n> slowly\n> in the morning\n\nMy question:\n\nWhy the morning?",
   });
 });
@@ -51,4 +52,35 @@ test('with no chat to send, it says so', () => {
   const content = buildRequest('claude-sonnet-5-6', { ...asked, chat: null }).messages[0]!.content as any[];
   assert.equal(content.length, 2);
   assert.deepEqual(content[0], { type: 'text', text: "I couldn't include the earlier chat." });
+});
+
+const blocks = (request: ReturnType<typeof buildRequest>) => request.messages.map((m) => [m.role, m.content as any[]] as const);
+const plain = (request: ReturnType<typeof buildRequest>) =>
+  blocks(request).map(([role, content]) => [role, content.map(({ text }) => text)]);
+
+test('a follow-up sends the earlier questions and answers as turns of their own', () => {
+  const request = buildRequest('claude-sonnet-5-6', {
+    ...asked,
+    question: 'And then? ',
+    history: [
+      { question: 'Why?', answer: 'Heat.' },
+      { question: 'How often?', answer: 'Weekly.' },
+    ],
+  });
+  assert.deepEqual(plain(request), [
+    ['user', ['THE CHAT', "The passage I'm asking about, from that chat:\n\n> slowly\n> in the morning\n\nMy question:\n\nWhy?"]],
+    ['assistant', ['Heat.']],
+    ['user', ['How often?']],
+    ['assistant', ['Weekly.']],
+    ['user', ['And then?']],
+  ]);
+});
+
+test('the cache is marked at the chat and at the latest question, and the rest is byte for byte the same', () => {
+  const first = buildRequest('claude-sonnet-5-6', { ...asked, question: 'Why?', history: [] });
+  const second = buildRequest('claude-sonnet-5-6', { ...asked, question: 'How often?', history: [{ question: 'Why?', answer: 'Heat.' }] });
+  const marked = (request: typeof first) => blocks(request).flatMap(([, content]) => content).filter((b) => b.cache_control).map((b) => b.text.slice(-10));
+  assert.equal(marked(first).length, 2);
+  assert.deepEqual(marked(second), ['THE CHAT', 'How often?']);
+  assert.deepEqual(plain(second)[0], plain(first)[0]);
 });

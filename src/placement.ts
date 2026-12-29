@@ -87,3 +87,25 @@ function fits(box: Rect, viewport: Rect, rects: Rect[]): boolean {
 function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
+
+const MARGIN = 8;
+const STEP = 40;
+
+/**
+ * A spot at the edge of the window, as near halfway down as there is one. It
+ * never covers `obstacles`, and covers `avoid` only if it must.
+ */
+export function placeEdge({ viewport, size, obstacles, avoid = [] }: {
+  viewport: Rect;
+  size: { width: number; height: number };
+  obstacles: Rect[];
+  avoid?: Rect[];
+}): { x: number; y: number } | null {
+  const right = viewport.x + viewport.width - size.width - MARGIN;
+  const middle = Math.round(viewport.y + (viewport.height - size.height) / 2);
+  const heights = [middle];
+  for (let away = STEP; away < viewport.height / 2; away += STEP) heights.push(middle - away, middle + away);
+  const spots = [right, viewport.x + MARGIN].flatMap((x) => heights.map((y) => ({ x, y })));
+  const clearOf = (rects: Rect[]) => spots.find((spot) => fits({ ...spot, ...size }, viewport, rects));
+  return clearOf([...obstacles, ...avoid]) ?? clearOf(obstacles) ?? null;
+}

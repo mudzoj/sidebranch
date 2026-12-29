@@ -1,8 +1,7 @@
-import { createAnswerView } from './answer-view.ts';
-import type { Exchange } from './exchange.ts';
-import type { Passage } from './passage.ts';
+import { createThreadView } from './answer-view.ts';
+import { isRunning, type Thread } from './thread.ts';
 
-export function createCard(passage: Passage): {
+export function createCard(passage: string): {
   element: HTMLElement;
   close: HTMLButtonElement;
   question: HTMLTextAreaElement;
@@ -11,8 +10,10 @@ export function createCard(passage: Passage): {
   ask: HTMLButtonElement;
   /** Sets out the card for having a key or not; null while that isn't known. */
   keyed: (hasKey: boolean | null) => void;
-  show: (exchange: Exchange) => void;
-  view: ReturnType<typeof createAnswerView>;
+  show: (thread: Thread) => void;
+  view: ReturnType<typeof createThreadView>;
+  /** Says that the passage can't be shown on the page. */
+  lost: (gone: boolean) => void;
   /** Says why the question couldn't be sent. */
   fail: (problem: string) => void;
   /** Says what of the chat will be sent. An empty line hides itself. */
@@ -33,7 +34,7 @@ export function createCard(passage: Passage): {
 
   const quote = document.createElement('blockquote');
   quote.tabIndex = 0;
-  quote.textContent = passage.text;
+  quote.textContent = passage;
 
   const question = document.createElement('textarea');
   question.rows = 1;
@@ -58,8 +59,13 @@ export function createCard(passage: Passage): {
   settings.textContent = 'Get answers here instead';
   settings.hidden = true;
 
-  const view = createAnswerView();
+  const view = createThreadView();
+  let asked = false;
+  let keys: boolean | null = null;
+  const invite = () => (question.placeholder = asked && keys ? 'Ask a follow-up...' : 'Ask about this...');
   const keyed = (hasKey: boolean | null) => {
+    keys = hasKey;
+    invite();
     ask.hidden = hasKey !== true;
     settings.hidden = hasKey !== false;
     // With a key, asking here comes first and the new chat second, below.
@@ -67,12 +73,24 @@ export function createCard(passage: Passage): {
     if (hasKey && send.parentElement === row) row.after(send);
     else if (!hasKey && send.parentElement !== row) row.append(send);
   };
-  const show = (exchange: Exchange) => {
+  const show = (thread: Thread) => {
     element.classList.add('answered');
+    asked = true;
+    invite();
+    // Sending waits for the answer on its way. Disabled outright, the button would drop focus.
+    ask.setAttribute('aria-disabled', String(isRunning(thread.turns.at(-1))));
     const focused = (element.getRootNode() as ShadowRoot | Document).activeElement as HTMLElement | null;
-    view.show(exchange);
+    view.show(thread);
     // A button that goes away mustn't take the keyboard with it.
     if (focused?.hidden && view.element.contains(focused)) question.focus({ preventScroll: true });
+  };
+
+  const missing = document.createElement('p');
+  missing.className = 'context';
+  missing.textContent = "This passage isn't on screen or can't be found.";
+  missing.hidden = true;
+  const lost = (gone: boolean) => {
+    missing.hidden = !gone;
   };
 
   const problem = document.createElement('p');
@@ -91,6 +109,6 @@ export function createCard(passage: Passage): {
     if (context.textContent !== line) context.textContent = line;
   };
 
-  element.append(header, quote, view.element, row, settings, problem, context);
-  return { element, close, question, send, ask, settings, keyed, show, view, fail, describe };
+  element.append(header, quote, missing, view.element, row, settings, problem, context);
+  return { element, close, question, send, ask, settings, keyed, show, view, lost, fail, describe };
 }

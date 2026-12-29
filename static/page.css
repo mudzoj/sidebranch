@@ -1,0 +1,20 @@
+/*
+ * The one style Sidebranch gives the page itself. The browser applies it, so the
+ * page's content security policy has no say in it.
+ *
+ * Seen through, to suit light and dark pages, and underlined, so that colour
+ * isn't the only sign.
+ */
+::highlight(sidebranch-thread) {
+  background-color: rgb(217 119 66 / 0.18);
+  text-decoration: underline dotted rgb(217 119 66) 2px;
+}
+::highlight(sidebranch-thread-unread) {
+  background-color: rgb(217 119 66 / 0.4);
+  text-decoration: underline solid rgb(217 119 66) 3px;
+}
+
+html:has(sidebranch-root[data-over]) [data-testid='assistant-message'],
+html:has(sidebranch-root[data-over]) [data-testid='assistant-message'] * {
+  cursor: pointer;
+}

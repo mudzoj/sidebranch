@@ -1,6 +1,6 @@
-import { TOOLBAR, TRANSCRIPT } from './page-markers.ts';
+import { CONTROLS, MESSAGE, TOOLBAR, TRANSCRIPT } from './page-markers.ts';
 import { isIntact, type Passage } from './passage.ts';
-import { place, placeAsk, toolbarFor, type Rect } from './placement.ts';
+import { place, placeAsk, placeEdge, toolbarFor, type Rect } from './placement.ts';
 
 const CARD_MAX_HEIGHT = 360;
 /** A card holding an answer keeps one height, so that it doesn't move as the answer arrives. */
@@ -10,7 +10,7 @@ const CARD_MIN = { width: 200, height: 120 };
 const SPACE = 8;
 
 /** Sizes an open card to the space there is, and puts it beside its passage or leaves it where it was. */
-export function moveCard(element: HTMLElement, passage: Passage): void {
+export function moveCard(element: HTMLElement, passage: Passage | null): void {
   const area = chatArea();
   const room =
     area.width >= CARD_MIN.width + SPACE && area.height >= CARD_MIN.height + SPACE ? area : windowArea();
@@ -22,7 +22,7 @@ export function moveCard(element: HTMLElement, passage: Passage): void {
   const quote = element.querySelector('blockquote')!;
   const wanted = answered ? fullHeight : Math.min(fullHeight, element.offsetHeight + quote.scrollHeight - quote.clientHeight);
   const width = element.offsetWidth;
-  const where = locate(passage);
+  const where = passage && locate(passage);
   let maxHeight = fullHeight;
   let spot = where && spotFor(where, room, { width, height: wanted });
   if (where && !spot) {
@@ -67,6 +67,33 @@ export function moveAsk(element: HTMLElement, passage: Passage, waiting: boolean
   const spot = placeAsk({ selection, obstacles, viewport: chatArea(), size });
   if (spot) moveTo(element, spot);
   return spot !== null;
+}
+
+/** Puts the side threads button at an edge of the chat. Returns false if nowhere is clear. */
+export function moveSide(element: HTMLElement, card: HTMLElement | null): boolean {
+  const area = chatArea();
+  // Short of the chat's scrollbar.
+  const viewport = { ...windowArea(), width: area.x + area.width };
+  const shown = (selector: string) =>
+    [...document.querySelectorAll(selector)].map(rectOf).filter((rect) => rect.width > 0 && rect.height > 0);
+  const size = { width: element.offsetWidth, height: element.offsetHeight };
+  const avoid = [...shown(MESSAGE), ...(card ? [rectOf(card)] : [])];
+  const spot = placeEdge({ viewport, size, obstacles: shown(CONTROLS), avoid });
+  if (spot) moveTo(element, spot);
+  return spot !== null;
+}
+
+/** Puts the list of threads by its button, inside the window. */
+export function moveList(element: HTMLElement, button: HTMLElement): void {
+  const room = windowArea();
+  const from = rectOf(button);
+  const { width, height } = rectOf(element);
+  const under = from.y + from.height + 4;
+  const y = under + height <= room.height - 4 ? under : from.y - height - 4;
+  moveTo(element, {
+    x: Math.max(4, Math.min(from.x + from.width - width, room.width - width - 4)),
+    y: Math.max(4, Math.min(y, room.height - height - 4)),
+  });
 }
 
 function spotFor(where: Where, area: Rect, size: { width: number; height: number }) {

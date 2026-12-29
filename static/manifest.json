@@ -16,6 +16,7 @@
     {
       "matches": ["https://claude.ai/*"],
       "js": ["content.js"],
+      "css": ["page.css"],
       "run_at": "document_start"
     }
   ]

@@ -70,9 +70,13 @@ export type AnswerEvent =
 
 export function isAskMessage(message: unknown): message is AskMessage {
   if (typeof message !== 'object' || message === null) return false;
-  const { type, question, passage, chat } = message as Record<string, unknown>;
-  return type === 'sidebranch:ask' && isText(question) && isText(passage) && (chat === null || isText(chat));
+  const { type, question, passage, chat, history } = message as Record<string, unknown>;
+  return type === 'sidebranch:ask' && isText(question) && isText(passage) && (chat === null || isText(chat)) && isHistory(history);
 }
+
+const isHistory = (value: unknown) =>
+  value === undefined ||
+  (Array.isArray(value) && value.every((past) => isText(past?.question) && isText(past?.answer)));
 
 export const isKeyMessage = (message: unknown): message is KeyMessage =>
   typeof message === 'object' && message !== null && (message as KeyMessage).type === 'sidebranch:key';

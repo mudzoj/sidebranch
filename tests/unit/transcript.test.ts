@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createMemory, describeContext, type Message } from '../../src/transcript.ts';
+import { createMemory, describeContext, describeThread, type Message } from '../../src/transcript.ts';
 
 const messages = (...positions: number[]): Message[] =>
   positions.map((position) => ({
@@ -104,4 +104,15 @@ test('with nothing read of a chat of known length, says to scroll through it', (
     describeContext({ messages: [], total: 4 }),
     'Includes 0 of 4 messages. Scroll through the chat to include more.',
   );
+});
+
+test('a thread says it keeps the chat as it was when it started', () => {
+  assert.equal(describeThread({ messages: messages(1, 2, 3), total: 3 }), 'Includes 3 messages from when you started this thread.');
+  assert.equal(describeThread({ messages: messages(1), total: null }), 'Includes 1 message from when you started this thread.');
+  // No advice to scroll: it would change nothing now.
+  assert.equal(
+    describeThread({ messages: messages(2, 3), total: 3 }),
+    'Includes 2 of 3 messages from when you started this thread.',
+  );
+  assert.equal(describeThread(null), "Doesn't include the chat.");
 });

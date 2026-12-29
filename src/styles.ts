@@ -97,6 +97,7 @@ textarea {
   min-height: 80px;
 }
 .answering[hidden],
+.answer[hidden],
 button[hidden] {
   display: none;
 }
@@ -105,12 +106,61 @@ button[hidden] {
   font-size: 12px;
   opacity: 0.75;
 }
-.answer {
+.state.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.log {
   flex: 1;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+}
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.turn:last-child {
+  margin-bottom: 0;
+}
+.turn > button {
+  align-self: flex-start;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.asked {
+  align-self: flex-end;
+  max-width: 85%;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: light-dark(#ececec, #3d3d3d);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.note {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.note:empty {
+  display: none;
+}
+.answer {
+  overflow-wrap: anywhere;
+}
+.context[hidden] {
+  display: none;
+}
+.send[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
 }
 .answer > * {
   margin: 0 0 8px;
@@ -197,6 +247,62 @@ button[hidden] {
 .actions button {
   padding: 3px 10px;
   font-size: 12px;
+}
+.side {
+  position: fixed;
+  z-index: 2147483647;
+  padding: 6px 12px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+.threads {
+  position: fixed;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  width: min(320px, 100vw - 8px);
+  max-height: min(400px, 100vh - 8px);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid light-dark(#c8c8c8, #555555);
+  border-radius: 10px;
+  background: light-dark(#ffffff, #2b2b2b);
+  color: light-dark(#1a1a1a, #f2f2f2);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+}
+.threads ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.threads li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+}
+.threads li > button {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.threads li > .entry {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: 14px;
+}
+.entry span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.snippet {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.gone {
+  flex: 1;
+  font-size: 12px;
+  opacity: 0.75;
 }
 .problem {
   margin: 0;

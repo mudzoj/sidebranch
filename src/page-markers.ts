@@ -47,3 +47,8 @@ export const ATTACHMENT_AREA = 'fieldset, form';
 export const ATTACHMENT = `${FILE}, [data-testid*="attachment" i]`;
 /** How a code block names its language. Assumed, as is the label shown above it. */
 export const LANGUAGE_CLASS = /(?:^|\s)language-([\w+#.-]+)/;
+/** What the side threads button must never cover: Claude's controls and message box. */
+export const CONTROLS =
+  'button, [role="button"], a[href], input, select, textarea, [contenteditable="true"], [role="toolbar"], header, nav, form, fieldset';
+/** Text inside a message that a passage is never matched against. */
+export const NOT_ANCHORED = 'button, [role="button"], [role="toolbar"], script, style, noscript, template, select, textarea, input, sidebranch-root';

@@ -1,4 +1,4 @@
-import { addKey, answer, askInCard, card, expect, extensionUrl, questionBox, test } from './harness.ts';
+import { addKey, answer, asked, askInCard, card, expect, extensionUrl, questionBox, test } from './harness.ts';
 import type { Reply } from './fake-api.ts';
 import type { Page } from '@playwright/test';
 
@@ -13,7 +13,7 @@ test('a key that stops working points to settings', async ({ page, api }) => {
   await askInCard(page);
   await expect(problem(page)).toHaveText("Anthropic didn't accept your API key. Check it in settings.");
   await expect(retry(page)).toBeHidden();
-  await expect(questionBox(page)).toHaveValue('Why?');
+  await expect(asked(page)).toHaveText(['Why?']);
   const opened = page.context().waitForEvent('page');
   await openSettingsButton(page).click();
   await (await opened).waitForURL(await extensionUrl(page.context(), 'options.html'));
@@ -57,7 +57,7 @@ for (const [name, reply, words, canRetry] of cutShort) {
     await expect(problem(page)).toContainText('The answer above is incomplete.');
     await expect(answer(page)).toHaveText('Part');
     await expect(retry(page)).toBeVisible({ visible: canRetry });
-    await expect(questionBox(page)).toHaveValue('Why?');
+    await expect(asked(page)).toHaveText(['Why?']);
   });
 }
 

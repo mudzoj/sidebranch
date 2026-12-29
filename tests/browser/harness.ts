@@ -184,7 +184,12 @@ export async function addKey(page: Page) {
 }
 
 export const askCard = (page: Page) => card(page).getByRole('button', { name: 'Ask', exact: true });
-export const answer = (page: Page) => card(page).getByRole('region', { name: 'Answer' });
+/** Every answer in the card's conversation, and the latest of them. */
+export const answers = (page: Page) => card(page).getByRole('group', { name: 'Answer' });
+export const answer = (page: Page) => answers(page).last();
+/** The questions asked in the card's conversation. */
+export const asked = (page: Page) => card(page).locator('.asked');
+export const conversation = (page: Page) => card(page).getByRole('region', { name: 'Conversation' });
 
 /** Opens the card and asks it `question`. */
 export async function askInCard(page: Page, question = 'Why?') {

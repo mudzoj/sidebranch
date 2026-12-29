@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { place, placeAsk, type Rect } from '../../src/placement.ts';
+import { place, placeAsk, placeEdge, type Rect } from '../../src/placement.ts';
 
 const viewport = { x: 0, y: 0, width: 1104, height: 1222 };
 const reply = { x: 300, y: 7, width: 736, height: 989 };
@@ -103,4 +103,30 @@ test("Ask goes left of Claude's toolbar when there is no room on its right", () 
 test('Ask ignores toolbars elsewhere on the page', () => {
   const elsewhere = { x: 300, y: 1100, width: 201, height: 36 };
   assert.deepEqual(placeAsk({ selection, obstacles: [elsewhere], viewport, size }), { x: 542, y: 743 });
+});
+
+const window = { x: 0, y: 0, width: 1000, height: 800 };
+const pill = { width: 120, height: 32 };
+
+test('the side threads button sits at the right edge, halfway down', () => {
+  assert.deepEqual(placeEdge({ viewport: window, size: pill, obstacles: [] }), { x: 872, y: 384 });
+});
+
+test('it moves along the edge past whatever is there, and to the left edge if it must', () => {
+  const middle = { x: 850, y: 300, width: 150, height: 150 };
+  const moved = placeEdge({ viewport: window, size: pill, obstacles: [middle] })!;
+  assert.equal(moved.x, 872);
+  assert.equal(overlaps({ ...moved, ...pill }, middle), false);
+  const right = { x: 850, y: 0, width: 150, height: 800 };
+  assert.deepEqual(placeEdge({ viewport: window, size: pill, obstacles: [right] }), { x: 8, y: 384 });
+});
+
+test('it keeps off what it would rather not cover, but covers that before hiding', () => {
+  const soft = { x: 700, y: 0, width: 300, height: 800 };
+  assert.deepEqual(placeEdge({ viewport: window, size: pill, obstacles: [], avoid: [soft] }), { x: 8, y: 384 });
+  assert.deepEqual(placeEdge({ viewport: window, size: pill, obstacles: [], avoid: [window] }), { x: 872, y: 384 });
+});
+
+test('with nowhere clear of the controls, it has no place', () => {
+  assert.equal(placeEdge({ viewport: window, size: pill, obstacles: [window] }), null);
 });

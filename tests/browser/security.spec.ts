@@ -62,6 +62,7 @@ test('nothing of the key reaches the page, and no log holds it or the chat', asy
   await askInCard(page, 'SECRET QUESTION');
   await expect(answer(page)).toContainText('before the heat');
   api.reply({ steps: [{ text: 'Part' }, { error: 'api_error', message: 'SECRET QUESTION' }] });
+  await card(page).getByRole('textbox').fill('SECRET QUESTION');
   await card(page).getByRole('textbox').press('Enter');
   await expect(card(page).getByRole('alert')).toContainText('Anthropic had a problem');
   await expect(card(page).getByRole('alert')).not.toContainText('SECRET');

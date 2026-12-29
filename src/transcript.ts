@@ -56,6 +56,14 @@ function describeMessages({ messages, total }: Transcript): string {
   return `Includes ${count(messages.length)}, text only`;
 }
 
+/** What a thread keeps sending: the chat as it was when the thread started. */
+export function describeThread(transcript: Transcript | null): string {
+  if (!transcript?.messages.length) return "Doesn't include the chat.";
+  const { messages, total } = transcript;
+  const included = total !== null && messages.length < total ? `${messages.length} of ${count(total)}` : count(messages.length);
+  return `Includes ${included} from when you started this thread.`;
+}
+
 /** The messages of one chat, as far as they have been seen. */
 export function createMemory() {
   const seen = new Map<number, Message>();
