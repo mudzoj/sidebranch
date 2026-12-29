@@ -3,6 +3,20 @@ Highlight any part of an AI reply, ask about it in a side thread, and come right
 
 Unofficial: not made or endorsed by Anthropic. Desktop Chrome only.
 
+## Using it
+
+Highlight part of a reply, click **Ask** and type your question.
+
+- **Without setup:** it opens in a new Claude chat with everything typed in, for
+  you to send.
+- **With your own Anthropic API key:** the answer appears beside the text, and
+  you can ask follow-ups. Click the Sidebranch icon in Chrome's toolbar to add a
+  key. Use a separate one with a spending limit: it is stored unencrypted in
+  your browser, and API use is billed to it.
+
+Threads are saved only in your browser, unencrypted. See the
+[draft privacy policy](docs/privacy-policy.md).
+
 ## Build, load and test
 
 Needs Node 24.

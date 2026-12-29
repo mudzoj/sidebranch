@@ -111,6 +111,8 @@ isn't enough.
 **Done when** a reload loses nothing, including after an interrupted answer.
 
 ### 7. Public launch
+Drafts: [store listing and live checklist](store-listing.md), [privacy policy](privacy-policy.md).
+
 - Both ways of asking and saving pass a manual check on live claude.ai.
 - Chrome Web Store listing approved, with a privacy policy.
 - Three to five people have used it without help.

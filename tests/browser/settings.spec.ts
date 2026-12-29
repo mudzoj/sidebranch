@@ -83,7 +83,7 @@ test('the page says where the key goes, what it costs and where to get one', asy
     'kept in this browser, unencrypted',
     'separate key with a spending limit',
     'It is only ever sent to Anthropic.',
-    "your highlighted text, your question and the chat's text are sent to Anthropic's API, billed to this key",
+    "your question, the highlighted text and the chat's text are sent to Anthropic's API, billed to this key",
     'Max, Ultra and Team plans include monthly API credits',
   ]) {
     await expect(main).toContainText(note);
@@ -93,4 +93,12 @@ test('the page says where the key goes, what it costs and where to get one', asy
     'href',
     'https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers',
   );
+});
+
+test('says what is sent, and to whom, before the key can be saved', async ({ context }) => {
+  const settings = await openSettings(context);
+  const notice = settings.getByText('By saving a key you agree');
+  await expect(notice).toContainText("your question, the highlighted text and the chat's text are sent to Anthropic's API");
+  const save = settings.getByRole('button', { name: 'Save', exact: true });
+  expect((await notice.boundingBox())!.y).toBeLessThan((await save.boundingBox())!.y);
 });
