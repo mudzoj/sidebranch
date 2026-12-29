@@ -3,6 +3,9 @@ import { buildSync } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Transcript } from '../../src/transcript.ts';
+import { KEY, startFakeApi, type FakeApi } from './fake-api.ts';
+
+export { KEY };
 
 const extension = fileURLToPath(new URL('../../dist', import.meta.url));
 const chat = readFileSync(new URL('../fixtures/chat.html', import.meta.url), 'utf8');
@@ -12,19 +15,30 @@ export const NEW_URL = 'https://claude.ai/new';
 
 export const CHAT_URL = 'https://claude.ai/chat/tomatoes';
 
-export const test = base.extend({
-  context: async ({}, use) => {
+export const test = base.extend<{ api: FakeApi }>({
+  api: async ({}, use) => {
+    const api = await startFakeApi();
+    await use(api);
+    await api.close();
+  },
+  context: async ({ api }, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       viewport: { width: 1104, height: 1222 },
       args: [
         `--disable-extensions-except=${extension}`,
         `--load-extension=${extension}`,
-        // Belt and braces: nothing resolves, so nothing can reach a real host.
-        '--host-resolver-rules=MAP * ~NOTFOUND',
+        // The API is the fake one. Nothing else resolves, so nothing can reach a real host.
+        `--host-resolver-rules=MAP api.anthropic.com:443 127.0.0.1:${api.port}, MAP * ~NOTFOUND`,
+        // The fake's certificate is its own.
+        '--ignore-certificate-errors',
+        '--no-proxy-server',
       ],
     });
-    await context.route('**/*', (route) => {
+    // Playwright sees the service worker's requests too. Those to the API go on to
+    // the fake one, as do the extension's own files.
+    const passes = (url: URL) => url.protocol === 'chrome-extension:' || url.hostname === 'api.anthropic.com';
+    await context.route((url) => !passes(url), (route) => {
       const url = new URL(route.request().url());
       const isPage = url.origin === 'https://claude.ai' && route.request().resourceType() === 'document';
       if (!isPage) return route.abort();
@@ -143,6 +157,40 @@ export async function openCard(page: Page) {
   await select(page, '#water', 'slowly in the morning');
   await askButton(page).click();
   await expect(card(page)).toBeVisible();
+}
+
+export async function extensionUrl(context: BrowserContext, path: string) {
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  return `chrome-extension://${new URL(worker.url()).host}/${path}`;
+}
+
+/** Sidebranch's settings page, in a tab of its own. */
+export async function openSettings(context: BrowserContext) {
+  const settings = await context.newPage();
+  await settings.goto(await extensionUrl(context, 'options.html'));
+  return settings;
+}
+
+export const keyBox = (settings: Page) => settings.getByLabel('API key');
+
+/** Saves the fake key through the settings page, then goes back to the chat. */
+export async function addKey(page: Page) {
+  const settings = await openSettings(page.context());
+  await keyBox(settings).fill(KEY);
+  await settings.getByRole('button', { name: 'Save' }).click();
+  await expect(settings.getByRole('status')).toContainText('works');
+  await settings.close();
+  await page.bringToFront();
+}
+
+export const askCard = (page: Page) => card(page).getByRole('button', { name: 'Ask', exact: true });
+export const answer = (page: Page) => card(page).getByRole('region', { name: 'Answer' });
+
+/** Opens the card and asks it `question`. */
+export async function askInCard(page: Page, question = 'Why?') {
+  await openCard(page);
+  await questionBox(page).fill(question);
+  await questionBox(page).press('Enter');
 }
 
 // The collector by itself, so that what it reads can be checked without adding

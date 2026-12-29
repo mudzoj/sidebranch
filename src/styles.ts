@@ -89,6 +89,115 @@ textarea {
   background: light-dark(#1a1a1a, #f2f2f2);
   color: light-dark(#ffffff, #1a1a1a);
 }
+.answering {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 80px;
+}
+.answering[hidden],
+button[hidden] {
+  display: none;
+}
+.state {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.answer {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.answer > * {
+  margin: 0 0 8px;
+}
+.answer > :last-child {
+  margin-bottom: 0;
+}
+.answer h3,
+.answer h4,
+.answer h5,
+.answer h6 {
+  font-size: 1em;
+}
+.answer h3 {
+  font-size: 1.15em;
+}
+.answer p {
+  white-space: pre-line;
+}
+.answer li p,
+.answer .quoted p {
+  margin: 0 0 4px;
+}
+.answer ul,
+.answer ol {
+  padding-left: 20px;
+}
+.answer .quoted {
+  margin: 0 0 8px;
+  padding-left: 10px;
+  border-left: 3px solid light-dark(#c8c8c8, #555555);
+}
+.answer a {
+  color: light-dark(#0b57d0, #a8c7fa);
+}
+.answer code {
+  font: 12px/1.45 ui-monospace, monospace;
+}
+.answer pre {
+  margin: 0;
+  padding: 8px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: light-dark(#f2f2f2, #1a1a1a);
+}
+.code > button {
+  display: block;
+  margin: 0 0 2px auto;
+  padding: 1px 8px;
+  font-size: 12px;
+}
+.table {
+  overflow-x: auto;
+}
+.answer table {
+  border-collapse: collapse;
+}
+.answer th,
+.answer td {
+  padding: 2px 8px;
+  border: 1px solid light-dark(#c8c8c8, #555555);
+}
+.card.answered {
+  width: min(440px, 100vw - 8px);
+}
+/* The passage makes room for the answer, and opens again when clicked. */
+.card.answered blockquote {
+  flex-shrink: 0;
+}
+.card.answered blockquote:not(:focus) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.card.answered blockquote:focus {
+  max-height: 6lh;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.actions button {
+  padding: 3px 10px;
+  font-size: 12px;
+}
 .problem {
   margin: 0;
   font-size: 12px;
@@ -108,6 +217,15 @@ textarea {
   field-sizing: fixed;
   height: 120px;
   max-height: 40vh;
+}
+.link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  text-decoration: underline;
+  opacity: 0.75;
 }
 header {
   display: flex;

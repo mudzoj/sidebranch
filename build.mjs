@@ -3,9 +3,9 @@ import { copyFile, mkdir, rm } from 'node:fs/promises';
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist');
-await copyFile('static/manifest.json', 'dist/manifest.json');
+for (const file of ['manifest.json', 'options.html', 'options.css']) await copyFile(`static/${file}`, `dist/${file}`);
 await build({
-  entryPoints: ['src/content.ts', 'src/background.ts'],
+  entryPoints: ['src/content.ts', 'src/background.ts', 'src/options.ts'],
   outdir: 'dist',
   bundle: true,
   format: 'iife',

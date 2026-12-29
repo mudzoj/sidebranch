@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Sidebranch settings</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<main>
+<h1>Sidebranch settings</h1>
+<p>Unofficial: not made or endorsed by Anthropic.</p>
+<p>With an Anthropic API key, answers appear in the card, beside what you highlighted. Without one, you can still ask in a new chat.</p>
+
+<form id="save">
+  <label for="key">API key</label>
+  <input id="key" type="password" autocomplete="off" spellcheck="false">
+  <button type="submit">Save</button>
+</form>
+<p id="saved" hidden></p>
+<button id="remove" type="button" hidden>Remove key</button>
+<p id="said" role="status"></p>
+<p><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Create a key</a></p>
+
+<fieldset id="models">
+  <legend>Model</legend>
+</fieldset>
+
+<h2>Good to know</h2>
+<ul>
+  <li>Your key is kept in this browser, unencrypted. Use a separate key with a spending limit.</li>
+  <li>It is only ever sent to Anthropic.</li>
+  <li>When you ask, your highlighted text, your question and the chat's text are sent to Anthropic's API, billed to this key.</li>
+  <li>Max, Ultra and Team plans include monthly API credits: <a href="https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers" target="_blank" rel="noopener noreferrer">claim them</a>.</li>
+</ul>
+</main>
+<script src="options.js"></script>
+</body>
+</html>

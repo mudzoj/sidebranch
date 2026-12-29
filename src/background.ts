@@ -1,8 +1,12 @@
 // Opens new chats, and holds each draft until its tab asks for it. Drafts are
 // kept in session storage, which pages and (by default) content scripts can't
 // read, and which is gone when the browser closes.
+import { handleOptions } from './options-handler.ts';
+import { DEFAULT_MODEL } from './models.ts';
+import { serveAsk } from './ask.ts';
+import { readKey } from './settings.ts';
 import type { Draft } from './draft.ts';
-import { isClaimRequest, isOpenRequest } from './messages.ts';
+import { isClaimRequest, isKeyMessage, isOpenRequest, isOptionsRequest, isSettingsRequest } from './messages.ts';
 
 const CLAUDE = 'https://claude.ai';
 const NEW_CHAT = `${CLAUDE}/new`;
@@ -53,24 +57,63 @@ async function claim(tabId: number): Promise<Draft | null> {
   return held.expires < Date.now() ? null : held.draft;
 }
 
+/** Only our own content script, at the top of a claude.ai tab. */
+const fromChat = (sender: chrome.runtime.MessageSender): boolean =>
+  sender.id === chrome.runtime.id &&
+  sender.tab?.id !== undefined &&
+  sender.frameId === 0 &&
+  sender.url !== undefined &&
+  new URL(sender.url).origin === CLAUDE;
+
+/** All a chat learns of the key: whether there is one. */
+const hasKey = () => readKey().then((key) => key !== null, () => false);
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name === 'sidebranch:ask' && port.sender && fromChat(port.sender)) serveAsk(port);
+  else port.disconnect();
+});
+
+// Cards already open learn of a key being added or removed.
+chrome.storage.local.onChanged.addListener(async (changes) => {
+  if (!('apiKey' in changes)) return;
+  const message = { type: 'sidebranch:key', hasKey: await hasKey() };
+  for (const tab of await chrome.tabs.query({})) {
+    // Tabs without our content script refuse it.
+    chrome.tabs.sendMessage(tab.id!, message).catch(() => {});
+  }
+});
+
 chrome.runtime.onMessage.addListener((message: unknown, sender, reply) => {
-  // Only our own content script, at the top of a claude.ai tab.
-  if (sender.id !== chrome.runtime.id || sender.tab?.id === undefined || sender.frameId !== 0) return;
-  if (!sender.url || new URL(sender.url).origin !== CLAUDE) return;
+  if (sender.id !== chrome.runtime.id) return;
+  // The settings page and content scripts are told apart by who sent the
+  // message, never by what it says, and neither is heard as the other.
+  if (sender.url?.split(/[?#]/)[0] === chrome.runtime.getURL('options.html')) {
+    if (!isOptionsRequest(message)) return;
+    handleOptions(message).then(reply, () => reply({ ending: null, model: DEFAULT_MODEL, failed: true, said: "Couldn't do that. Try again." }));
+    return true;
+  }
+  if (!fromChat(sender)) return;
+  if (isKeyMessage(message)) {
+    hasKey().then((has) => reply({ hasKey: has }));
+    return true;
+  }
+  if (isSettingsRequest(message)) return void chrome.runtime.openOptionsPage();
   if (isOpenRequest(message)) {
-    open(message.draft, sender.tab).then(
+    open(message.draft, sender.tab!).then(
       () => reply({ ok: true }),
       () => reply({ ok: false }),
     );
     return true;
   }
   if (isClaimRequest(message)) {
-    claim(sender.tab.id).then(
+    claim(sender.tab!.id!).then(
       (draft) => reply({ draft }),
       () => reply({ draft: null }),
     );
     return true;
   }
 });
+
+chrome.action.onClicked.addListener(() => void chrome.runtime.openOptionsPage());
 
 chrome.tabs.onRemoved.addListener((tabId) => void chrome.storage.session.remove(keyFor(tabId)));

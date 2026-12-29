@@ -3,7 +3,7 @@ import { fillComposer, type FillProblem } from './composer.ts';
 import type { Draft } from './draft.ts';
 import { isDraft, type ClaimReply, type ClaimRequest, type OpenReply, type OpenRequest } from './messages.ts';
 
-const UPDATED = 'Sidebranch was updated. Reload this page to continue.';
+export const UPDATED = 'Sidebranch was updated. Reload this page to continue.';
 const NOT_OPENED = "Couldn't open a new chat. Your question is still here, so you can try again.";
 
 /** Opens a new chat holding `draft`. Returns what to tell the user if it couldn't. */

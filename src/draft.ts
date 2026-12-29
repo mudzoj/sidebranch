@@ -67,8 +67,12 @@ export interface Draft {
   chat: string | null;
 }
 
+/** The chat as text, or null if none of it could be read. */
+export const chatText = (transcript: Transcript | null): string | null =>
+  transcript?.messages.length ? context(transcript).join('\n\n') : null;
+
 export function buildDraft(question: string, passage: string, transcript: Transcript | null): Draft {
-  const chat = transcript?.messages.length ? context(transcript).join('\n\n') : null;
+  const chat = chatText(transcript);
   const ask = [
     // First, so that it is what the user sees at the top.
     question.trim(),

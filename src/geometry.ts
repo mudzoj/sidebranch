@@ -3,6 +3,8 @@ import { isIntact, type Passage } from './passage.ts';
 import { place, placeAsk, toolbarFor, type Rect } from './placement.ts';
 
 const CARD_MAX_HEIGHT = 360;
+/** A card holding an answer keeps one height, so that it doesn't move as the answer arrives. */
+const ANSWER_HEIGHT = 520;
 /** Below this the chat area can't usefully hold the card, so the window has to. */
 const CARD_MIN = { width: 200, height: 120 };
 const SPACE = 8;
@@ -15,9 +17,10 @@ export function moveCard(element: HTMLElement, passage: Passage): void {
   element.style.maxWidth = `${room.width - SPACE}px`;
   // The height is worked out without trying it on the card: resizing it every
   // frame would stop the quote from scrolling.
-  const fullHeight = Math.min(CARD_MAX_HEIGHT, room.height - SPACE);
+  const answered = element.classList.contains('answered');
+  const fullHeight = Math.min(answered ? ANSWER_HEIGHT : CARD_MAX_HEIGHT, room.height - SPACE);
   const quote = element.querySelector('blockquote')!;
-  const wanted = Math.min(fullHeight, element.offsetHeight + quote.scrollHeight - quote.clientHeight);
+  const wanted = answered ? fullHeight : Math.min(fullHeight, element.offsetHeight + quote.scrollHeight - quote.clientHeight);
   const width = element.offsetWidth;
   const where = locate(passage);
   let maxHeight = fullHeight;
@@ -34,6 +37,7 @@ export function moveCard(element: HTMLElement, passage: Passage): void {
     }
   }
   element.style.maxHeight = `${maxHeight}px`;
+  element.style.height = answered ? `${maxHeight}px` : '';
   if (spot) return moveTo(element, spot);
   // A new card with nowhere to go starts in the far corner, not wherever it fell.
   element.style.left ||= `${room.x + room.width}px`;
