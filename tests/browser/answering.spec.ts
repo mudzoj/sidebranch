@@ -77,7 +77,11 @@ test('several tabs can ask at once, each getting its own answer', async ({ page,
   await askInCard(page, 'One?');
   await expect(answer(page)).toHaveText('First ');
   await other.bringToFront();
-  await askInCard(other, 'Two?');
+  // Another passage: the same one would open the first tab's thread.
+  await select(other, '#outro');
+  await askButton(other).click();
+  await questionBox(other).fill('Two?');
+  await questionBox(other).press('Enter');
   await expect(answer(other)).toHaveText('Morning water soaks in before the heat.');
   api.release();
   await expect(answer(page)).toHaveText('First tab.');

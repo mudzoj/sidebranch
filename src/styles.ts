@@ -155,6 +155,7 @@ button[hidden] {
 .answer {
   overflow-wrap: anywhere;
 }
+.context:empty,
 .context[hidden] {
   display: none;
 }

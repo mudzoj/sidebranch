@@ -18,12 +18,16 @@ export interface Anchor {
 
 /** One question and its answer. */
 export interface Turn {
+  /** Tells it apart from the others, among those another tab may have added. */
+  id: string;
   question: string;
   /** The answer as far as it has arrived, in Markdown. */
   answer: string;
   state: 'waiting' | 'answering' | 'done' | 'stopped' | 'failed';
   /** Set when `state` is failed. */
   problem: Problem | null;
+  /** Its answer is arriving for another tab, so this one can't stop it. */
+  elsewhere?: boolean;
 }
 
 export interface Thread {
@@ -44,6 +48,10 @@ export interface Thread {
   unread: boolean;
   /** How far down its conversation was left. */
   scroll: number;
+  /** Known to be in storage. Not itself saved, and nor is the next. */
+  stored?: boolean;
+  /** The last attempt to save it failed. */
+  unsaved?: boolean;
 }
 
 /** A question and answer as sent back to the model. */

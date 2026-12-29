@@ -1,5 +1,5 @@
 // The content script's side of asking for an answer.
-import type { AnswerEvent, AskMessage } from './messages.ts';
+import type { AnswerEvent, AskMessage, Save, StopMessage } from './messages.ts';
 import { PROBLEMS, type Problem } from './problems.ts';
 import type { Question } from './request.ts';
 
@@ -7,13 +7,14 @@ export interface Listener {
   text(more: string): void;
   done(): void;
   failed(problem: Problem): void;
+  saved(ok: boolean): void;
 }
 
 /** Why there is no talking to the worker: the extension reloaded, or something passing. */
 const gone = () => (chrome.runtime?.id ? PROBLEMS.lost : PROBLEMS.updated);
 
 /** Asks, and tells `listener` what comes back. Returns how to stop, which ends the request. */
-export function askForAnswer(question: Question, listener: Listener): () => void {
+export function askForAnswer(question: Question & { save?: Save }, listener: Listener): () => void {
   let port: chrome.runtime.Port;
   let over = false;
   const end = () => {
@@ -31,6 +32,7 @@ export function askForAnswer(question: Question, listener: Listener): () => void
       if (over) return;
       if (event.type === 'text') return listener.text(event.text);
       if (event.type === 'alive') return;
+      if (event.type === 'saved') return listener.saved(event.ok);
       end();
       if (event.type === 'done') listener.done();
       else listener.failed(event.problem);
@@ -42,6 +44,13 @@ export function askForAnswer(question: Question, listener: Listener): () => void
     queueMicrotask(() => listener.failed(gone()));
   }
   return () => {
-    if (!over) end();
+    if (over) return;
+    try {
+      // Stopped on purpose, unlike a port that closes with its page.
+      port.postMessage({ type: 'sidebranch:stop' } satisfies StopMessage);
+    } catch {
+      // Already gone.
+    }
+    end();
   };
 }

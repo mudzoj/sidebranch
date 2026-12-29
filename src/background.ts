@@ -6,7 +6,9 @@ import { DEFAULT_MODEL } from './models.ts';
 import { serveAsk } from './ask.ts';
 import { readKey } from './settings.ts';
 import type { Draft } from './draft.ts';
-import { isClaimRequest, isKeyMessage, isOpenRequest, isOptionsRequest, isSettingsRequest } from './messages.ts';
+import { isClaimRequest, isKeyMessage, isOpenRequest, isOptionsRequest, isSettingsRequest, isThreadsRequest, type ThreadsReply, type ThreadsRequest } from './messages.ts';
+import { announce, deleteThreads, loadThreads, updateThread } from './store.ts';
+import { isChatPath } from './stored.ts';
 
 const CLAUDE = 'https://claude.ai';
 const NEW_CHAT = `${CLAUDE}/new`;
@@ -68,8 +70,28 @@ const fromChat = (sender: chrome.runtime.MessageSender): boolean =>
 /** All a chat learns of the key: whether there is one. */
 const hasKey = () => readKey().then((key) => key !== null, () => false);
 
+/**
+ * The path the tab is on now. `sender.url` stays what the document loaded as,
+ * while claude.ai moves between chats without loading anything.
+ */
+function pathOf(sender: chrome.runtime.MessageSender): string {
+  const url = new URL(sender.tab?.url ?? sender.url!);
+  return url.origin === CLAUDE ? url.pathname : '';
+}
+
+async function threadsRequest(request: ThreadsRequest, sender: chrome.runtime.MessageSender) {
+  if (request.action === 'load') {
+    const chat = pathOf(sender);
+    return { chat, threads: isChatPath(chat) ? await loadThreads(chat) : [] } satisfies ThreadsReply;
+  }
+  if (request.action === 'delete') await deleteThreads(request.ids);
+  else await updateThread(request.id, { ...(request.unsent !== undefined && { unsent: request.unsent }), ...(request.unread !== undefined && { unread: request.unread }) });
+  void announce(sender.tab!.id);
+  return { ok: true };
+}
+
 chrome.runtime.onConnect.addListener((port) => {
-  if (port.name === 'sidebranch:ask' && port.sender && fromChat(port.sender)) serveAsk(port);
+  if (port.name === 'sidebranch:ask' && port.sender && fromChat(port.sender)) serveAsk(port, pathOf(port.sender));
   else port.disconnect();
 });
 
@@ -89,12 +111,16 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, reply) => {
   // message, never by what it says, and neither is heard as the other.
   if (sender.url?.split(/[?#]/)[0] === chrome.runtime.getURL('options.html')) {
     if (!isOptionsRequest(message)) return;
-    handleOptions(message).then(reply, () => reply({ ending: null, model: DEFAULT_MODEL, failed: true, said: "Couldn't do that. Try again." }));
+    handleOptions(message).then(reply, () => reply({ threads: 0, ending: null, model: DEFAULT_MODEL, failed: true, said: "Couldn't do that. Try again." }));
     return true;
   }
   if (!fromChat(sender)) return;
   if (isKeyMessage(message)) {
     hasKey().then((has) => reply({ hasKey: has }));
+    return true;
+  }
+  if (isThreadsRequest(message)) {
+    threadsRequest(message, sender).then(reply, () => reply({ ok: false }));
     return true;
   }
   if (isSettingsRequest(message)) return void chrome.runtime.openOptionsPage();

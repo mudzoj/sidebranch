@@ -12,6 +12,8 @@ export function createCard(passage: string): {
   keyed: (hasKey: boolean | null) => void;
   show: (thread: Thread) => void;
   view: ReturnType<typeof createThreadView>;
+  /** Says that the thread couldn't be saved. */
+  unsaved: (failed: boolean) => void;
   /** Says that the passage can't be shown on the page. */
   lost: (gone: boolean) => void;
   /** Says why the question couldn't be sent. */
@@ -81,6 +83,7 @@ export function createCard(passage: string): {
     ask.setAttribute('aria-disabled', String(isRunning(thread.turns.at(-1))));
     const focused = (element.getRootNode() as ShadowRoot | Document).activeElement as HTMLElement | null;
     view.show(thread);
+    unsaved(thread.unsaved === true);
     // A button that goes away mustn't take the keyboard with it.
     if (focused?.hidden && view.element.contains(focused)) question.focus({ preventScroll: true });
   };
@@ -91,6 +94,14 @@ export function createCard(passage: string): {
   missing.hidden = true;
   const lost = (gone: boolean) => {
     missing.hidden = !gone;
+  };
+
+  const notKept = document.createElement('p');
+  notKept.className = 'context';
+  notKept.setAttribute('aria-live', 'polite');
+  const unsaved = (failed: boolean) => {
+    const line = failed ? "Couldn't save this side thread, so it may be gone after a reload." : '';
+    if (notKept.textContent !== line) notKept.textContent = line;
   };
 
   const problem = document.createElement('p');
@@ -109,6 +120,6 @@ export function createCard(passage: string): {
     if (context.textContent !== line) context.textContent = line;
   };
 
-  element.append(header, quote, missing, view.element, row, settings, problem, context);
-  return { element, close, question, send, ask, settings, keyed, show, view, lost, fail, describe };
+  element.append(header, quote, missing, view.element, notKept, row, settings, problem, context);
+  return { element, close, question, send, ask, settings, keyed, show, view, unsaved, lost, fail, describe };
 }

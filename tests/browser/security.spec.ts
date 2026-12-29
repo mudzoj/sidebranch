@@ -1,22 +1,8 @@
 // The key stays in the service worker: not the page, nor even our own content
 // script, can read, set or remove it.
 import { readFileSync } from 'node:fs';
-import { addKey, answer, askInCard, card, expect, extensionUrl, KEY, openSettings, test } from './harness.ts';
+import { addKey, answer, askInCard, card, expect, extensionUrl, inContentScript, KEY, openSettings, test } from './harness.ts';
 import type { Page } from '@playwright/test';
-
-/** Runs `code` in the content script's own world, where extension calls work. */
-async function inContentScript(page: Page) {
-  const session = await page.context().newCDPSession(page);
-  const worlds: { id: number; name: string; auxData?: { type?: string } }[] = [];
-  session.on('Runtime.executionContextCreated', ({ context }) => worlds.push(context as (typeof worlds)[number]));
-  await session.send('Runtime.enable');
-  await expect.poll(() => worlds.some((world) => world.name === 'Sidebranch')).toBe(true);
-  const contextId = worlds.find((world) => world.name === 'Sidebranch' && world.auxData?.type === 'isolated')!.id;
-  return async (code: string) => {
-    const { result } = await session.send('Runtime.evaluate', { expression: code, contextId, awaitPromise: true, returnByValue: true });
-    return result.value;
-  };
-}
 
 const stored = (page: Page) =>
   page.context().serviceWorkers()[0]!.evaluate(() => chrome.storage.local.get<Record<string, unknown>>(null));
@@ -80,7 +66,7 @@ test('nothing of the key reaches the page, and no log holds it or the chat', asy
 test('the extension reaches only Anthropic, and its pages run only their own files', async () => {
   const manifest = JSON.parse(readFileSync(new URL('../../dist/manifest.json', import.meta.url), 'utf8'));
   expect(manifest.host_permissions).toEqual(['https://api.anthropic.com/*']);
-  expect(manifest.permissions).toEqual(['storage']);
+  expect(manifest.permissions).toEqual(['storage', 'unlimitedStorage']);
   expect(manifest.web_accessible_resources).toBeUndefined();
   expect(manifest.content_security_policy.extension_pages).toBe(
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.anthropic.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

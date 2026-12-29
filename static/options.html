@@ -26,10 +26,20 @@
   <legend>Model</legend>
 </fieldset>
 
+<h2>Side threads</h2>
+<p id="count"></p>
+<button id="delete-all" type="button" hidden>Delete all side threads</button>
+<div id="confirm" role="group" aria-labelledby="sure" hidden>
+  <p id="sure">Delete all side threads? This can't be undone.</p>
+  <button id="delete-yes" type="button">Yes, delete them</button>
+  <button id="delete-no" type="button">Cancel</button>
+</div>
+
 <h2>Good to know</h2>
 <ul>
   <li>Your key is kept in this browser, unencrypted. Use a separate key with a spending limit.</li>
   <li>It is only ever sent to Anthropic.</li>
+  <li>Side threads are saved in this browser, unencrypted, including the chat text each one started with.</li>
   <li>When you ask, your highlighted text, your question and the chat's text are sent to Anthropic's API, billed to this key.</li>
   <li>Max, Ultra and Team plans include monthly API credits: <a href="https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers" target="_blank" rel="noopener noreferrer">claim them</a>.</li>
 </ul>

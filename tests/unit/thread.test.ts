@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { PROBLEMS } from '../../src/problems.ts';
 import { historyOf, type Turn } from '../../src/thread.ts';
 
-const turn = (over: Partial<Turn>): Turn => ({ question: 'Q', answer: 'A', state: 'done', problem: null, ...over });
+const turn = (over: Partial<Turn>): Turn => ({ id: 't', question: 'Q', answer: 'A', state: 'done', problem: null, ...over });
 
 test('finished questions and answers go back as they were', () => {
   assert.deepEqual(historyOf([turn({}), turn({ question: 'Q2', answer: 'A2' })]), [

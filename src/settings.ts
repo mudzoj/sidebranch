@@ -6,7 +6,7 @@
  * has taken effect, and nothing at all if it can't.
  */
 // Inside a function, so that a Chrome without it fails these calls and nothing else.
-const closed = (async () => chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }))();
+export const closed = (async () => chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }))();
 closed.catch(() => {});
 
 import { DEFAULT_MODEL, isModelId, type ModelId } from './models.ts';

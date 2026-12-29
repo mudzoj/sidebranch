@@ -4,11 +4,12 @@ import type { OptionsReply, OptionsRequest, OptionsState } from './messages.ts';
 import { MODELS } from './models.ts';
 import { PROBLEMS, problemFrom } from './problems.ts';
 import { readKey, readModel, removeKey, storeKey, storeModel } from './settings.ts';
+import { announce, countThreads, deleteAllThreads } from './store.ts';
 
 /** The state for the settings page. The key itself never goes back to it. */
 async function state(): Promise<OptionsState> {
   const key = await readKey();
-  return { ending: key === null ? null : key.slice(-4), model: await readModel() };
+  return { ending: key === null ? null : key.slice(-4), model: await readModel(), threads: await countThreads() };
 }
 
 export async function handleOptions(request: OptionsRequest): Promise<OptionsReply> {
@@ -17,6 +18,11 @@ export async function handleOptions(request: OptionsRequest): Promise<OptionsRep
     await storeModel(request.model);
     const { name } = MODELS.find((model) => model.id === request.model)!;
     return { ...(await state()), said: `Now answering with ${name}.` };
+  }
+  if (request.action === 'deleteThreads') {
+    await deleteAllThreads();
+    void announce();
+    return { ...(await state()), said: 'Side threads deleted.' };
   }
   if (request.action === 'remove') {
     await removeKey();

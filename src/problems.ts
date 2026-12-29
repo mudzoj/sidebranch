@@ -37,6 +37,7 @@ export const PROBLEMS = {
   refusal: problem('Claude declined to answer this. Try asking another way.'),
   cutOff: problem('The answer hit the length limit and is cut off. Ask for something shorter.'),
   lost: problem('Lost contact with Sidebranch while answering. Retry.', { retry: true }),
+  interrupted: problem('This answer was interrupted. Retry to ask again.', { retry: true }),
   updated: problem('Sidebranch was updated or reloaded. Reload this page to continue.'),
 } satisfies Record<string, Problem>;
 

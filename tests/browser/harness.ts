@@ -15,6 +15,34 @@ export const NEW_URL = 'https://claude.ai/new';
 
 export const CHAT_URL = 'https://claude.ai/chat/tomatoes';
 
+/** A browser with the extension in it, keeping its storage in `profile`. */
+export async function launch(api: FakeApi, profile = '') {
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: 'chromium',
+    viewport: { width: 1104, height: 1222 },
+    args: [
+      `--disable-extensions-except=${extension}`,
+      `--load-extension=${extension}`,
+      // The API is the fake one. Nothing else resolves, so nothing can reach a real host.
+      `--host-resolver-rules=MAP api.anthropic.com:443 127.0.0.1:${api.port}, MAP * ~NOTFOUND`,
+      // The fake's certificate is its own.
+      '--ignore-certificate-errors',
+      '--no-proxy-server',
+    ],
+  });
+  // Playwright sees the service worker's requests too. Those to the API go on to
+  // the fake one, as do the extension's own files.
+  const passes = (url: URL) => url.protocol === 'chrome-extension:' || url.hostname === 'api.anthropic.com';
+  await context.route((url) => !passes(url), (route) => {
+    const url = new URL(route.request().url());
+    const isPage = url.origin === 'https://claude.ai' && route.request().resourceType() === 'document';
+    if (!isPage) return route.abort();
+    const body = url.pathname === '/new' ? newChat.replace('MODE', 'paste') : chat;
+    return route.fulfill({ contentType: 'text/html', body });
+  });
+  return context;
+}
+
 export const test = base.extend<{ api: FakeApi }>({
   api: async ({}, use) => {
     const api = await startFakeApi();
@@ -22,29 +50,7 @@ export const test = base.extend<{ api: FakeApi }>({
     await api.close();
   },
   context: async ({ api }, use) => {
-    const context = await chromium.launchPersistentContext('', {
-      channel: 'chromium',
-      viewport: { width: 1104, height: 1222 },
-      args: [
-        `--disable-extensions-except=${extension}`,
-        `--load-extension=${extension}`,
-        // The API is the fake one. Nothing else resolves, so nothing can reach a real host.
-        `--host-resolver-rules=MAP api.anthropic.com:443 127.0.0.1:${api.port}, MAP * ~NOTFOUND`,
-        // The fake's certificate is its own.
-        '--ignore-certificate-errors',
-        '--no-proxy-server',
-      ],
-    });
-    // Playwright sees the service worker's requests too. Those to the API go on to
-    // the fake one, as do the extension's own files.
-    const passes = (url: URL) => url.protocol === 'chrome-extension:' || url.hostname === 'api.anthropic.com';
-    await context.route((url) => !passes(url), (route) => {
-      const url = new URL(route.request().url());
-      const isPage = url.origin === 'https://claude.ai' && route.request().resourceType() === 'document';
-      if (!isPage) return route.abort();
-      const body = url.pathname === '/new' ? newChat.replace('MODE', 'paste') : chat;
-      return route.fulfill({ contentType: 'text/html', body });
-    });
+    const context = await launch(api);
     await use(context);
     await context.close();
   },
@@ -196,6 +202,20 @@ export async function askInCard(page: Page, question = 'Why?') {
   await openCard(page);
   await questionBox(page).fill(question);
   await questionBox(page).press('Enter');
+}
+
+/** Runs `code` in the content script's own world, where extension calls work. */
+export async function inContentScript(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  const worlds: { id: number; name: string; auxData?: { type?: string } }[] = [];
+  session.on('Runtime.executionContextCreated', ({ context }) => worlds.push(context as (typeof worlds)[number]));
+  await session.send('Runtime.enable');
+  await expect.poll(() => worlds.some((world) => world.name === 'Sidebranch')).toBe(true);
+  const contextId = worlds.find((world) => world.name === 'Sidebranch' && world.auxData?.type === 'isolated')!.id;
+  return async (code: string) => {
+    const { result } = await session.send('Runtime.evaluate', { expression: code, contextId, awaitPromise: true, returnByValue: true });
+    return result.value;
+  };
 }
 
 // The collector by itself, so that what it reads can be checked without adding

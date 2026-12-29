@@ -128,7 +128,7 @@ export function createThreadView(): {
       // A part of an answer is never left looking like the whole of it.
       const partial = turn.state === 'failed' && turn.answer ? ' The answer above is incomplete.' : '';
       write(problem, turn.problem ? `${turn.problem.text}${partial}` : '');
-      stop.hidden = !isRunning(turn);
+      stop.hidden = !isRunning(turn) || turn.elsewhere === true;
       retry.hidden = !turn.problem?.retry;
       settings.hidden = !turn.problem?.settings;
     },

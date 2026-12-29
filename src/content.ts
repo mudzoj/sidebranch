@@ -5,7 +5,8 @@ import { buildDraft, chatText } from './draft.ts';
 import { moveAsk, moveCard, moveList, moveSide } from './geometry.ts';
 import { createHighlights } from './highlights.ts';
 import { openNewChat, receiveDraft, UPDATED } from './handover.ts';
-import { isKeyMessage, type KeyMessage, type SettingsRequest } from './messages.ts';
+import { isKeyMessage, type KeyMessage, type SettingsRequest, type ThreadsReply, type ThreadsRequest } from './messages.ts';
+import { CHAT_PATH } from './page-markers.ts';
 import { createDraftNotice } from './notice.ts';
 import { isIntact, readPassage, type Passage } from './passage.ts';
 import { createSideList } from './side-list.ts';
@@ -48,6 +49,8 @@ type Card = ReturnType<typeof createCard> & {
 };
 let card: Card | null = null;
 const collector = createCollector(() => {
+  // claude.ai changes chats without loading anything; this is how it shows.
+  if (location.pathname !== loadedFor) void load();
   repaint();
   describe();
 });
@@ -73,10 +76,13 @@ const side = createSideList({
     repaint();
   },
   restore(thread) {
-    threads.add(thread);
+    threads.restore(thread);
     repaint();
   },
-  discard: (thread) => threads.stop(thread),
+  discard(thread) {
+    threads.stop(thread);
+    void tell({ action: 'delete', ids: [thread.id] });
+  },
 });
 side.button.addEventListener('click', () => {
   if (side.open) return side.close(false);
@@ -146,10 +152,85 @@ function describe() {
 /** A thread's turns have changed. */
 function changed(thread: Thread) {
   if (card?.thread === thread) return card.show(thread);
-  if (isRunning(thread.turns.at(-1)) || thread.turns.at(-1)!.state === 'stopped') return;
-  thread.unread = true;
+  if (thread.unread || isRunning(thread.turns.at(-1)) || thread.turns.at(-1)!.state === 'stopped') return;
+  markUnread(thread, true);
   repaint();
 }
+
+function markUnread(thread: Thread, unread: boolean) {
+  thread.unread = unread;
+  threads.edited(thread);
+  void saveChange(thread, { unread });
+}
+
+/** Saves one thing about a thread, and says in its card if that can't be done. */
+async function saveChange(thread: Thread, change: { unsent?: string; unread?: boolean }) {
+  const reply: { ok?: boolean } | null | undefined = await tell({ action: 'update', id: thread.id, ...change });
+  if (reply?.ok !== false) return;
+  thread.unsaved = true;
+  if (card?.thread === thread) card.show(thread);
+}
+
+/** Asks the worker about the saved threads. Null once the extension is reloaded or updated. */
+async function tell(request: ThreadsRequest extends infer R ? (R extends unknown ? Omit<R, 'type'> : never) : never) {
+  try {
+    return await chrome.runtime.sendMessage({ type: 'sidebranch:threads', ...request });
+  } catch {
+    return null;
+  }
+}
+
+/** The chat whose saved threads have been asked for. */
+let loadedFor = '';
+
+/** Brings in what is saved for the chat on screen. */
+async function load() {
+  loadedFor = location.pathname;
+  if (!CHAT_PATH.test(loadedFor)) return;
+  const before = threads.snapshot();
+  const reply: (ThreadsReply & { ok?: boolean }) | null | undefined = await tell({ action: 'load' });
+  if (!reply?.threads) return;
+  // The reply says which chat it is of, and only that chat's threads are touched.
+  const gone = threads.adopt(reply.chat, reply.threads, before, card?.thread ?? null);
+  // An open list would still be offering them.
+  if (gone.length) side.close(false);
+  if (card?.thread && gone.includes(card.thread)) putAway();
+  else if (card?.thread) {
+    // Seen as it arrives, whichever tab it arrived in.
+    if (card.thread.unread) markUnread(card.thread, false);
+    card.show(card.thread);
+  }
+  repaint();
+  follow();
+}
+
+/** Typed text is saved after a pause, not at every key. */
+const UNSENT_AFTER_MS = 400;
+let unsaved: Thread | null = null;
+let unsentTimer: ReturnType<typeof setTimeout> | undefined;
+
+function saveUnsent() {
+  clearTimeout(unsentTimer);
+  const thread = unsaved;
+  unsaved = null;
+  if (thread) void saveChange(thread, { unsent: thread.unsent });
+}
+
+/** Keeps what is in the box with its thread. */
+function noteUnsent(thread: Thread, text: string) {
+  if (thread.unsent === text) return;
+  if (unsaved && unsaved !== thread) saveUnsent();
+  thread.unsent = text;
+  threads.edited(thread);
+  unsaved = thread;
+  clearTimeout(unsentTimer);
+  unsentTimer = setTimeout(saveUnsent, UNSENT_AFTER_MS);
+}
+
+addEventListener('pagehide', () => {
+  if (card?.thread) noteUnsent(card.thread, card.question.value);
+  saveUnsent();
+});
 
 // claude.ai moves between chats without reloading, through history calls that an
 // isolated content script can't observe, so compare addresses here instead.
@@ -164,6 +245,7 @@ function dropOtherChats() {
     side.close(false);
     repaint();
   }
+  if (loadedFor !== location.pathname) void load();
 }
 
 // The chat scrolls inside its own element, the window resizes, Claude's toolbar
@@ -186,7 +268,8 @@ function follow() {
 function putAway() {
   if (!card) return;
   if (card.thread) {
-    card.thread.unsent = card.question.value;
+    noteUnsent(card.thread, card.question.value);
+    saveUnsent();
     card.thread.scroll = card.view.log.scrollTop;
   }
   card.element.remove();
@@ -257,6 +340,7 @@ async function submit() {
   // Refused while an answer is on its way, leaving the question in the box.
   if (!threads.ask(asked.thread, question)) return;
   asked.question.value = '';
+  noteUnsent(asked.thread, '');
   repaint();
   describe();
 }
@@ -324,6 +408,9 @@ function openCard(
   opened.keyed(hasKey);
   checking = checkKey();
   opened.ask.addEventListener('click', submit);
+  opened.question.addEventListener('input', () => {
+    if (opened.thread) noteUnsent(opened.thread, opened.question.value);
+  });
   opened.close.addEventListener('click', closeCard);
   opened.send.addEventListener('click', send);
   opened.settings.addEventListener('click', openSettings);
@@ -334,7 +421,7 @@ function openCard(
   mount(opened.element);
   const unread = thread?.unread;
   if (thread) {
-    thread.unread = false;
+    if (unread) markUnread(thread, false);
     opened.question.value = thread.unsent;
     opened.show(thread);
   }
@@ -486,9 +573,17 @@ addEventListener('pointercancel', endDrag, true);
 addEventListener('blur', endDrag);
 
 chrome.runtime.onMessage.addListener((message: unknown, sender) => {
-  if (sender.id === chrome.runtime.id && isKeyMessage(message)) setKey(message.hasKey === true);
+  if (sender.id !== chrome.runtime.id) return;
+  if (isKeyMessage(message)) setKey(message.hasKey === true);
+  // Another tab, or the settings page, has changed what is saved.
+  if ((message as { type?: unknown })?.type === 'sidebranch:changed') void load();
 });
 
 // Known before the first card opens, so that its layout doesn't shift.
 checking = checkKey();
+void load();
+// A move to another chat that changes nothing we watch is still noticed.
+setInterval(() => {
+  if (location.pathname !== loadedFor) void load();
+}, 500);
 void receiveDraft((problem, draft) => showNotice(createDraftNotice(problem, draft)));
