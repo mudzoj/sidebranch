@@ -48,15 +48,66 @@ button {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   width: min(320px, 100vw - 8px);
   max-height: min(360px, 100vh - 8px);
-  padding: 12px;
+  overflow: hidden auto;
+  padding: 10px;
   border: 1px solid light-dark(#c8c8c8, #555555);
   border-radius: 10px;
   background: light-dark(#ffffff, #2b2b2b);
   color: light-dark(#1a1a1a, #f2f2f2);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+}
+.card > :not(blockquote) {
+  flex-shrink: 0;
+}
+.compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+textarea {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  /* Grows with what is typed, up to a few lines. */
+  field-sizing: content;
+  min-height: 2.3lh;
+  max-height: 5lh;
+  padding: 4px 8px;
+  resize: none;
+  font: inherit;
+  border: 1px solid light-dark(#8a8a8a, #8f8f8f);
+  border-radius: 6px;
+  background: light-dark(#ffffff, #1f1f1f);
+  color: light-dark(#1a1a1a, #f2f2f2);
+}
+.send {
+  padding: 6px 10px;
+  border-color: light-dark(#1a1a1a, #f2f2f2);
+  background: light-dark(#1a1a1a, #f2f2f2);
+  color: light-dark(#ffffff, #1a1a1a);
+}
+.problem {
+  margin: 0;
+  font-size: 12px;
+  color: light-dark(#a11212, #ff9a9a);
+}
+.problem:empty {
+  display: none;
+}
+.draft {
+  flex-wrap: wrap;
+}
+.draft p {
+  width: 100%;
+}
+.draft textarea {
+  flex-basis: 100%;
+  field-sizing: fixed;
+  height: 120px;
+  max-height: 40vh;
 }
 header {
   display: flex;

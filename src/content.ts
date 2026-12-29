@@ -1,6 +1,9 @@
 import { createCard } from './card.ts';
 import { createCollector } from './collector.ts';
+import { buildDraft } from './draft.ts';
 import { moveAsk, moveCard } from './geometry.ts';
+import { openNewChat, receiveDraft } from './handover.ts';
+import { createDraftNotice } from './notice.ts';
 import { isIntact, readPassage, type Passage } from './passage.ts';
 import { styles } from './styles.ts';
 import { describeContext } from './transcript.ts';
@@ -65,12 +68,30 @@ function closeCard() {
   if (hadFocus && returnTo?.isConnected) returnTo.focus({ preventScroll: true });
 }
 
+let sending = false;
+
+/** Takes the question, passage and chat to a new chat, for the user to send. */
+async function send() {
+  const asked = card;
+  if (!asked || sending || !asked.question.value.trim()) return;
+  sending = true;
+  asked.fail('');
+  collector.refresh();
+  const draft = buildDraft(asked.question.value, asked.passage.text, collector.transcript());
+  const problem = await openNewChat(draft);
+  sending = false;
+  if (card !== asked) return;
+  if (problem) asked.fail(problem);
+  else closeCard();
+}
+
 function openCard(passage: Passage) {
   // A second card replaces the first, and still hands focus back to the page.
   const returnTo = card ? card.returnTo : (document.activeElement as HTMLElement | null);
   card?.element.remove();
   card = { passage, returnTo, ...createCard(passage) };
   card.close.addEventListener('click', closeCard);
+  card.send.addEventListener('click', send);
   offered = null;
   ask.remove();
   // Also sends Claude's selection toolbar away.
@@ -79,7 +100,7 @@ function openCard(passage: Passage) {
   collector.refresh();
   describe();
   follow();
-  card.close.focus({ preventScroll: true });
+  card.question.focus({ preventScroll: true });
 }
 
 // Keys pressed in our UI are ours, not the page's shortcuts. This listens on
@@ -94,6 +115,12 @@ for (const type of ['keydown', 'keypress', 'keyup'] as const) {
       const releaseOfOurs = type === 'keyup' && swallowed.delete(event.code);
       if (ours && type === 'keydown') swallowed.add(event.code);
       if (ours || releaseOfOurs) event.stopImmediatePropagation();
+      // Enter sends, and Shift+Enter starts a new line.
+      const typing = card && event.composedPath()[0] === card.question;
+      if (type === 'keydown' && typing && event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+        event.preventDefault();
+        void send();
+      }
       // Esc while composing with an input method belongs to the composition.
       if (type === 'keydown' && event.key === 'Escape' && !event.isComposing) closeCard();
     },
@@ -133,6 +160,11 @@ function showNotice(notice: HTMLElement) {
   follow();
 }
 
+// Nor is what is typed or pasted into our UI any business of the page's.
+for (const type of ['beforeinput', 'input', 'paste', 'copy', 'cut']) {
+  host.addEventListener(type, (event) => event.stopPropagation());
+}
+
 document.addEventListener('selectionchange', update);
 addEventListener(
   'pointerdown',
@@ -158,3 +190,5 @@ addEventListener('pointerup', endDrag, true);
 addEventListener('pointercancel', endDrag, true);
 // The release never arrives if the window loses focus mid-drag.
 addEventListener('blur', endDrag);
+
+void receiveDraft((problem, draft) => showNotice(createDraftNotice(problem, draft)));

@@ -5,8 +5,8 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist');
 await copyFile('static/manifest.json', 'dist/manifest.json');
 await build({
-  entryPoints: ['src/content.ts'],
-  outfile: 'dist/content.js',
+  entryPoints: ['src/content.ts', 'src/background.ts'],
+  outdir: 'dist',
   bundle: true,
   format: 'iife',
   target: 'chrome120',

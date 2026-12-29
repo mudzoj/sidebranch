@@ -4,6 +4,8 @@
   "version": "0.1.0",
   "minimum_chrome_version": "123",
   "description": "Unofficial extension for claude.ai: highlight part of a reply and ask about it beside the text.",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
   "content_scripts": [
     {
       "matches": ["https://claude.ai/*"],

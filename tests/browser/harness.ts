@@ -1,4 +1,4 @@
-import { test as base, chromium, expect, type Locator, type Page } from '@playwright/test';
+import { test as base, chromium, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { buildSync } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +6,9 @@ import type { Transcript } from '../../src/transcript.ts';
 
 const extension = fileURLToPath(new URL('../../dist', import.meta.url));
 const chat = readFileSync(new URL('../fixtures/chat.html', import.meta.url), 'utf8');
+const newChat = readFileSync(new URL('../fixtures/new.html', import.meta.url), 'utf8');
+
+export const NEW_URL = 'https://claude.ai/new';
 
 export const CHAT_URL = 'https://claude.ai/chat/tomatoes';
 
@@ -24,7 +27,9 @@ export const test = base.extend({
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
       const isPage = url.origin === 'https://claude.ai' && route.request().resourceType() === 'document';
-      return isPage ? route.fulfill({ contentType: 'text/html', body: chat }) : route.abort();
+      if (!isPage) return route.abort();
+      const body = url.pathname === '/new' ? newChat.replace('MODE', 'paste') : chat;
+      return route.fulfill({ contentType: 'text/html', body });
     });
     await use(context);
     await context.close();
@@ -46,6 +51,15 @@ export const test = base.extend({
 });
 
 export { expect };
+
+/** Makes the next new chat behave as `mode` says; see fixtures/new.html. */
+export const serveNewChat = (context: BrowserContext, mode: string) =>
+  context.route(NEW_URL, (route) => route.fulfill({ contentType: 'text/html', body: newChat.replace('MODE', mode) }));
+
+export const questionBox = (page: Page) => card(page).getByRole('textbox', { name: 'Your question' });
+export const openButton = (page: Page) => card(page).getByRole('button', { name: 'Open in new chat' });
+/** Claude's message box in the fake new chat. */
+export const composer = (page: Page) => page.getByRole('textbox', { name: 'Write your prompt to Claude' });
 
 export const askButton = (page: Page) => page.getByRole('button', { name: 'Ask', exact: true });
 

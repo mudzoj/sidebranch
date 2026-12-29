@@ -1,4 +1,4 @@
-import { askButton, CHAT_URL, card, expect, select, test } from './harness.ts';
+import { askButton, CHAT_URL, card, expect, questionBox, select, test } from './harness.ts';
 import type { Page } from '@playwright/test';
 
 const scrollTop = (page: Page) => page.locator('#scroller').evaluate((scroller) => scroller.scrollTop);
@@ -17,7 +17,7 @@ for (const [how, act] of [
   test(`${how} closes the card, leaving the chat where it was`, async ({ page }) => {
     await page.locator('#scroller').evaluate((scroller) => (scroller.scrollTop = 30));
     await openCard(page);
-    await expect(close(page)).toBeFocused();
+    await expect(questionBox(page)).toBeFocused();
     expect(await scrollTop(page)).toBe(30);
 
     await act(page);
@@ -31,7 +31,7 @@ test('closing returns focus to where it was', async ({ page }) => {
   await select(page, '#water', 'slowly in the morning');
   await page.locator('nav a').focus();
   await askButton(page).click();
-  await expect(close(page)).toBeFocused();
+  await expect(questionBox(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('nav a')).toBeFocused();
 });
@@ -63,7 +63,7 @@ for (const key of ['Enter', 'Space']) {
     // Focus goes back to a link, which a leaked Enter could also follow.
     await page.locator('nav a').focus();
     await askButton(page).click();
-    await expect(close(page)).toBeFocused();
+    await close(page).focus();
     await listen(page);
 
     await page.keyboard.press(key);
