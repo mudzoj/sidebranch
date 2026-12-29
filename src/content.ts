@@ -1,7 +1,9 @@
 import { createCard } from './card.ts';
+import { createCollector } from './collector.ts';
 import { moveAsk, moveCard } from './geometry.ts';
 import { isIntact, readPassage, type Passage } from './passage.ts';
 import { styles } from './styles.ts';
+import { describeContext } from './transcript.ts';
 import { keepNotice, noticeIfUnrecognised } from './unrecognised.ts';
 
 const host = document.createElement('sidebranch-root');
@@ -22,6 +24,13 @@ let offeredAt = 0;
 let frame = 0;
 type Card = ReturnType<typeof createCard> & { passage: Passage; returnTo: HTMLElement | null };
 let card: Card | null = null;
+const collector = createCollector(describe);
+
+function describe() {
+  if (!card) return;
+  const transcript = collector.transcript();
+  card.describe(transcript ? describeContext(transcript) : '');
+}
 
 // claude.ai moves between chats without reloading, through history calls that an
 // isolated content script can't observe, so compare addresses here instead.
@@ -67,6 +76,8 @@ function openCard(passage: Passage) {
   // Also sends Claude's selection toolbar away.
   getSelection()?.removeAllRanges();
   mount(card.element);
+  collector.refresh();
+  describe();
   follow();
   card.close.focus({ preventScroll: true });
 }

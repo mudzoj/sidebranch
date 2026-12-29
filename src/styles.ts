@@ -74,4 +74,12 @@ blockquote {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.context {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.context:empty {
+  display: none;
+}
 `;

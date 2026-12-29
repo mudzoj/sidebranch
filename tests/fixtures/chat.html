@@ -6,6 +6,12 @@
   - data-is-streaming="true" while a reply streams (only "false" was observed).
   - the nesting inside a user message's row (only its data-testid was matched).
   - the sidebar being a <nav>.
+  - how code blocks, images and file attachments are built.
+  - a message list that unloads distant messages (?long mode). Not known to happen.
+
+  Query strings turn on extra content, leaving the default page as it is:
+    ?rich  two more messages with lists, a table, code and attachments
+    ?long=N  N messages, of which only those near the view are in the page
 -->
 <html>
 <head>
@@ -74,6 +80,81 @@ if flowers:
     <textarea id="composer" style="position: absolute; bottom: 8px; left: 80px; width: 600px">Draft reply text</textarea>
   </div></div>
 </div></div>
+<template id="rich">
+  <div data-testid="transcript-row" data-index="3">
+    <article role="article" data-message-count="5" data-message-position="4">
+      <div><button><img data-attachment alt="leaves.jpg" width="40" height="40" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs="></button></div>
+      <div data-testid="user-message"><p style="white-space: pre-wrap">What is wrong with these leaves?
+They are yellow at the edges.</p></div>
+    </article>
+  </div>
+  <div data-testid="transcript-row" data-index="4">
+    <article role="article" data-message-count="5" data-message-position="5">
+      <div data-testid="assistant-message" data-is-streaming="false"><div><div>
+        <h3>Likely causes</h3>
+        <ol>
+          <li>Too little <strong>potash</strong>
+            <ul><li>Feed weekly</li></ul>
+          </li>
+          <li>Uneven watering</li>
+        </ol>
+        <table><thead><tr><th>Sign</th><th>Cause</th></tr></thead><tbody><tr><td>Yellow edge</td><td>Potash</td></tr></tbody></table>
+        <div><div>bash</div><div><button>Copy</button></div><div><pre><code class="language-bash">water --slowly
+  --early</code></pre></div></div>
+        <p>Read <a href="https://example.com/tomatoes">the guide</a>.</p>
+      </div></div></div>
+    </article>
+  </div>
+</template>
+<script>
+  const params = new URLSearchParams(location.search);
+  if (params.has('rich')) {
+    const rows = document.querySelector('[data-testid="transcript-list"] > div');
+    rows.append(document.getElementById('rich').content.cloneNode(true));
+    for (const article of rows.querySelectorAll('article')) article.dataset.messageCount = 5;
+  }
+  if (params.has('long')) {
+    const total = Number(params.get('long'));
+    const HEIGHT = 200;
+    const scroller = document.getElementById('scroller');
+    const list = document.querySelector('[data-testid="transcript-list"]');
+    const rows = list.firstElementChild;
+    list.lastElementChild.remove();
+    rows.replaceChildren();
+    rows.style.cssText = `position: relative; height: ${total * HEIGHT}px`;
+    const row = (index) => {
+      const position = index + 1;
+      const element = document.createElement('div');
+      element.dataset.testid = 'transcript-row';
+      element.dataset.index = index;
+      element.style.cssText = `position: absolute; left: 0; right: 0; top: ${index * HEIGHT}px; height: ${HEIGHT}px`;
+      const article = element.appendChild(document.createElement('article'));
+      article.dataset.messageCount = total;
+      article.dataset.messagePosition = position;
+      const message = article.appendChild(document.createElement('div'));
+      message.dataset.testid = position % 2 ? 'user-message' : 'assistant-message';
+      const text = message.appendChild(document.createElement('p'));
+      text.id = `long-${position}`;
+      text.textContent = `Invented message number ${position}.`;
+      return element;
+    };
+    const render = () => {
+      const first = Math.max(0, Math.floor(scroller.scrollTop / HEIGHT) - 1);
+      const last = Math.min(total - 1, Math.ceil((scroller.scrollTop + scroller.clientHeight) / HEIGHT));
+      for (const element of [...rows.children]) {
+        if (element.dataset.index < first || element.dataset.index > last) element.remove();
+      }
+      for (let index = first; index <= last; index++) {
+        if (!rows.querySelector(`[data-index="${index}"]`)) rows.append(row(index));
+      }
+    };
+    scroller.addEventListener('scroll', render);
+    // A chat opens at its latest message.
+    render();
+    scroller.scrollTop = scroller.scrollHeight;
+    render();
+  }
+</script>
 <script>
   // Claude's own selection toolbar: a fixed box on body, 8px above the selection.
   // It arrives late, so it lands after anything that reacts to the selection at once.

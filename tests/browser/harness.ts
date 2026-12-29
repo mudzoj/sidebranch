@@ -1,6 +1,8 @@
 import { test as base, chromium, expect, type Locator, type Page } from '@playwright/test';
+import { buildSync } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { Transcript } from '../../src/transcript.ts';
 
 const extension = fileURLToPath(new URL('../../dist', import.meta.url));
 const chat = readFileSync(new URL('../fixtures/chat.html', import.meta.url), 'utf8');
@@ -118,3 +120,39 @@ export const quote = (page: Page) => card(page).getByRole('blockquote');
 
 /** The quoted passage exactly as laid out, line breaks included. */
 export const quoteText = (page: Page) => quote(page).innerText();
+
+/** The line in the card saying what will be sent with a question. */
+export const contextLine = (page: Page) => card(page).getByRole('status');
+
+/** Selects some of the first reply and opens the card on it. */
+export async function openCard(page: Page) {
+  await select(page, '#water', 'slowly in the morning');
+  await askButton(page).click();
+  await expect(card(page)).toBeVisible();
+}
+
+// The collector by itself, so that what it reads can be checked without adding
+// hooks to the extension.
+let bundled: string | undefined;
+const collectorScript = () =>
+  (bundled ??= buildSync({
+    entryPoints: [fileURLToPath(new URL('../../src/collector.ts', import.meta.url))],
+    bundle: true,
+    format: 'iife',
+    globalName: 'Sidebranch',
+    write: false,
+  }).outputFiles[0]!.text);
+
+/** What the collector reads from the page now. */
+export async function collect(page: Page): Promise<Transcript> {
+  await page.evaluate(`window.collector ??= (() => { ${collectorScript()}; return Sidebranch.createCollector(); })()`);
+  return page.evaluate(() => (window as any).collector.transcript());
+}
+
+/** The text read from a reply holding this invented markup. */
+export async function textOf(page: Page, html: string) {
+  await page.evaluate((html) => {
+    document.querySelector('[data-index="2"] [data-testid="assistant-message"]')!.innerHTML = html;
+  }, html);
+  return (await collect(page)).messages[2]!.text;
+}

@@ -1,6 +1,11 @@
 import type { Passage } from './passage.ts';
 
-export function createCard(passage: Passage): { element: HTMLElement; close: HTMLButtonElement } {
+export function createCard(passage: Passage): {
+  element: HTMLElement;
+  close: HTMLButtonElement;
+  /** Says what of the chat will be sent. An empty line hides itself. */
+  describe: (line: string) => void;
+} {
   const element = document.createElement('div');
   element.className = 'card';
   element.setAttribute('role', 'dialog');
@@ -18,6 +23,15 @@ export function createCard(passage: Passage): { element: HTMLElement; close: HTM
   quote.tabIndex = 0;
   quote.textContent = passage.text;
 
-  element.append(header, quote);
-  return { element, close };
+  const context = document.createElement('p');
+  context.className = 'context';
+  context.setAttribute('role', 'status');
+  context.setAttribute('aria-live', 'polite');
+  // Only changes are written, so that screen readers aren't told twice.
+  const describe = (line: string) => {
+    if (context.textContent !== line) context.textContent = line;
+  };
+
+  element.append(header, quote, context);
+  return { element, close, describe };
 }

@@ -12,12 +12,12 @@ be intuitive enough to promote on LinkedIn and pitch as a real Claude feature.
 
 | Topic | Decision | Why |
 |---|---|---|
-| Answers | Two ways: a prefilled Claude chat the user sends (no key), or an answer in the card using the user's own Anthropic API key. | No-key is free to try and sets us apart from Subthread. The card delivers "come right back". |
+| Answers | Two ways: a new Claude chat with the draft already typed in, which the user sends (no key), or an answer in the card using the user's own Anthropic API key. | No-key is free to try and sets us apart from Subthread. The card delivers "come right back". |
 | Claude login | Never automate it, or use its session or credentials. | Anthropic's terms bar automated access except through an API key or with permission. |
 | Build order | No-key first, then the API key card. Go public only when both work. | No-key is the smaller useful step. |
 | Context | Send the text of the whole current chat, as far as it has been seen, plus the highlight. | Answers can use the full conversation. |
 | Incomplete chats | Collect messages as the user scrolls. Show what is included ("12 messages, text only") and warn about known gaps, images or files. Never claim "full chat" when unsure. No automatic scrolling. | The page may unload distant messages, and scrolling for the user loses their place. |
-| Long chats, no key | If the chat doesn't fit in the link, copy it and say "Paste, then send". Never trim silently. | Keeps the full-context rule. |
+| Draft, no key | Sidebranch types the draft into the new tab's message box itself, not through a link. If that fails, offer a Copy button. Never trim silently. | Chat text stays out of the address and browser history, and long chats work too. |
 | Placement | A card in the page beside the text, opened by our own Ask button. The button sits right beside Claude's selection toolbar, without covering it. | Inserting into Claude's toolbar would break when it changes. |
 | Main chat | Nothing is sent back to it. | Keeping it clean is the point. |
 | Saving | In this browser only, with delete and no syncing. If a passage can't be found with confidence, show no highlight but keep the thread in a list. | A missing highlight is better than a wrong one. |
@@ -54,7 +54,7 @@ one file.
 Still unknown:
 - Whether the page unloads distant messages. Attributes such as `data-index`
   suggest it might.
-- How long a prefilled web link can be.
+- Whether Claude's message box accepts a draft typed in by an extension.
 
 ## Features, in build order
 
@@ -82,12 +82,11 @@ isn't enough.
 **Done when** the collected text matches a short and a long live chat.
 
 ### 3. Ask without a key
-- Open a Claude chat prefilled with the question, highlight and chat. The user
-  presses send.
-- Test the real link limit, then use the copy-and-paste route above it.
-- If prefilling stops working, the user can still copy the text.
+- Open a new Claude chat with the question, highlight and chat already typed in.
+  The user presses send.
+- If the draft can't be typed in, offer a Copy button and say to paste it.
 
-**Done when** both routes work live. This is the first version for own use.
+**Done when** a short and a long draft arrive live, and so does a copied one. This is the first version for own use.
 
 ### 4. Ask with an API key
 - Settings page to add, test and remove a key, choose a model and read the
@@ -133,7 +132,7 @@ isn't enough.
 | Risk | Response |
 |---|---|
 | claude.ai changes its page | One file for page markers, a visible notice, and a live check before each release |
-| The web prefill link is undocumented and may stop working | Keep the copy route. The API key card doesn't depend on it. |
+| Claude's message box may change and stop accepting drafts | Keep the Copy button. The API key card doesn't depend on it. |
 | The terms restrict "harvesting" data and don't mention extensions | Read only the open chat, for the user's own questions. This looks low risk but isn't explicitly permitted. |
 | Long chats cost more with a key | Caching, a cheaper default model and a cost note |
 | Subthread or Anthropic ships the same thing | Compete on the no-key option and ease of use |
