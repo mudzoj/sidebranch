@@ -1,7 +1,10 @@
 import { anchorOf, findAnchor, type Found } from './anchor.ts';
 import { createCard } from './card.ts';
 import { createCollector } from './collector.ts';
+import { sectionOf } from './convert.ts';
+import { sectionText } from './section.ts';
 import { chatText } from './chat-text.ts';
+import { chooseColour } from './colours.ts';
 import { moveAsk, moveCard, moveList, moveSide } from './geometry.ts';
 import { createHighlights } from './highlights.ts';
 import { isKeyMessage, type KeyMessage, type SettingsRequest, type ThreadsReply, type ThreadsRequest } from './messages.ts';
@@ -11,7 +14,7 @@ import { createNotice } from './notice.ts';
 import { isIntact, readPassage, type Passage } from './passage.ts';
 import { createSideList } from './side-list.ts';
 import { styles } from './styles.ts';
-import { isRunning, type Anchor, type Thread } from './thread.ts';
+import { EXPLAIN, isRunning, type Anchor, type Thread } from './thread.ts';
 import { createThreads } from './threads.ts';
 import { describeContext, describeThread } from './transcript.ts';
 import { keepNotice, noticeIfUnrecognised } from './unrecognised.ts';
@@ -101,10 +104,10 @@ function showSide() {
   side.count();
   if (side.button.isConnected && performance.now() - placedAt < PLACE_EVERY_MS) return;
   placedAt = performance.now();
-  // Before the card, which belongs on top.
+  // Before the card, which belongs on top. Moving the card itself would drop its focus.
   if (!side.button.isConnected) {
-    mount(side.button);
-    if (card) root.append(card.element);
+    if (card?.element.isConnected) root.insertBefore(side.button, card.element);
+    else mount(side.button);
   }
   side.button.style.visibility = moveSide(side.button, card?.element ?? null) ? '' : 'hidden';
 }
@@ -118,10 +121,13 @@ function point(thread: Thread | null) {
   host.toggleAttribute('data-over', thread !== null);
 }
 
+/** Draws the highlights of the last chat painted, the open card's strongest. */
+const mark = () => highlights.paint(threads.of(painted), card?.thread ?? null);
+
 /** Highlights the threads of the chat on screen, and no other's. */
 function repaint() {
   painted = location.pathname;
-  highlights.paint(threads.of(painted));
+  mark();
   // The highlight under the pointer may be gone, with the pointer staying where it is.
   if (pointed && !highlights.where(pointed)) point(null);
   showSide();
@@ -146,7 +152,17 @@ function describe() {
   // A thread goes on sending the chat it started with.
   if (card.thread) return card.describe(card.thread.context);
   const transcript = collector.transcript();
-  card.describe(transcript ? describeContext(transcript) : '');
+  card.describe(transcript ? describeContext(transcript, placeOf(card)) : '');
+}
+
+/** Where the card's passage is on the page now, or null if it can't be found. */
+const onPage = ({ anchor, passage }: Card) =>
+  (anchor && findAnchor(anchor)) ?? (passage && isIntact(passage) ? passage : null);
+
+/** The place in the chat of the message holding the card's passage. */
+function placeOf(of: Card): number | null {
+  const found = onPage(of);
+  return (found && collector.place(found.reply)) ?? of.anchor?.position ?? null;
 }
 
 /** A thread's turns have changed. */
@@ -313,6 +329,8 @@ function putAway() {
   } else keepDraft(card);
   card.element.remove();
   card = null;
+  // Its highlight is one among the others again.
+  mark();
 }
 
 function closeCard() {
@@ -331,6 +349,7 @@ function setKey(has: boolean) {
   hasKey = has;
   card?.keyed(has);
   describe();
+  explain();
 }
 
 async function checkKey() {
@@ -348,13 +367,19 @@ async function checkKey() {
 function startThread(asked: Card): Thread {
   collector.refresh();
   const transcript = collector.transcript();
+  const found = onPage(asked);
+  const place = placeOf(asked);
+  const chat = chatText(transcript, place);
+  // Frozen with the chat, so that follow-ups send the very same text.
+  const around = chat !== null && found ? sectionText(sectionOf(found.reply, found.range)) : '';
   const thread: Thread = {
     id: crypto.randomUUID(),
     chat: asked.chat,
     passage: asked.text,
     anchor: asked.anchor!,
-    transcript: chatText(transcript),
-    context: describeThread(transcript),
+    transcript: around ? `${chat}\n\n${around}` : chat,
+    context: describeThread(transcript, place),
+    colour: chooseColour(threads.of(asked.chat).map((thread) => thread.colour)),
     turns: [],
     unsent: '',
     unread: false,
@@ -362,6 +387,23 @@ function startThread(asked: Card): Thread {
   };
   threads.add(thread);
   return thread;
+}
+
+/**
+ * Asks for an explanation of the passage of a card with nothing asked or typed,
+ * once it is known that there is a key. The thread it starts stops a second one.
+ */
+function explain() {
+  const opened = card;
+  if (!opened || opened.thread || hasKey !== true || opened.question.value.trim()) return;
+  // Reloaded or updated: the key check says so in the card.
+  if (!chrome.runtime?.id) return;
+  dropOtherChats();
+  if (card !== opened) return;
+  opened.thread = startThread(opened);
+  threads.ask(opened.thread, EXPLAIN, true);
+  repaint();
+  describe();
 }
 
 /** Enter or Ask: answers in the card. */
@@ -397,7 +439,7 @@ function openSettings() {
 /** The thread about exactly the passage at `anchor`, if there is one. */
 function threadAt(chat: string, anchor: Anchor): Thread | null {
   const here = threads.of(chat);
-  highlights.paint(here);
+  highlights.paint(here, card?.thread ?? null);
   const selected = findAnchor(anchor);
   if (!selected) return null;
   return (
@@ -452,6 +494,7 @@ function openCard(
   // Now that the card has its size.
   if (thread) opened.view.log.scrollTop = unread ? opened.view.log.scrollHeight : thread.scroll;
   opened.focus();
+  explain();
 }
 
 /** Reopens a thread from its highlight or the list. */

@@ -13,7 +13,7 @@ test('says it is thinking until text arrives, with a way to stop', async ({ page
   await expect(state(page, 'Thinking...')).toHaveAttribute('aria-live', 'polite');
   await expect(stopButton(page)).toBeVisible();
   // Where the answer will be, after the question.
-  expect((await boxOf(state(page, 'Thinking...'))).y).toBeGreaterThanOrEqual((await boxOf(asked(page))).bottom);
+  expect((await boxOf(state(page, 'Thinking...'))).y).toBeGreaterThanOrEqual((await boxOf(asked(page).last())).bottom);
   await expect.poll(() => api.holding).toBe(1);
   api.release();
   await expect(answer(page)).toHaveText('Done now.');
@@ -34,7 +34,7 @@ test('Stop ends the request and keeps what has arrived, marked as stopped', asyn
   await page.waitForTimeout(300);
   await expect(answer(page)).toHaveText('Half an ');
   await expect(stopButton(page)).toBeHidden();
-  await expect(asked(page)).toHaveText(['Why?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why?']);
   // Focus stays in the card, where Stop was.
   await expect(questionBox(page)).toBeFocused();
 });
@@ -42,11 +42,12 @@ test('Stop ends the request and keeps what has arrived, marked as stopped', asyn
 test('Stop works while the request waits to be retried, and nothing more is sent', async ({ page, api }) => {
   api.reply({ status: 529, type: 'overloaded_error', headers: { 'retry-after': '2' } });
   await askInCard(page);
-  await expect.poll(() => api.asked().length).toBe(1);
+  // The explanation, then the question.
+  await expect.poll(() => api.asked().length).toBe(2);
   await stopButton(page).click();
   await expect(state(page, 'Stopped')).toBeVisible();
   await page.waitForTimeout(2600);
-  expect(api.asked()).toHaveLength(1);
+  expect(api.asked()).toHaveLength(2);
 });
 
 for (const [how, leave] of [
@@ -72,7 +73,7 @@ test('a worker shut down mid-answer leaves a partial answer, the question and Re
   await session.send('ServiceWorker.stopAllWorkers');
   await expect(card(page).getByRole('alert')).toContainText('Lost contact with Sidebranch while answering. Retry.');
   await expect(answer(page)).toHaveText('Part ');
-  await expect(asked(page)).toHaveText(['Why?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why?']);
   await card(page).getByRole('button', { name: 'Retry' }).click();
   await expect(answer(page)).toHaveText('Morning water soaks in before the heat.');
 });
@@ -86,5 +87,5 @@ test('after Sidebranch is reloaded, an open card says to reload the page', async
   await questionBox(page).fill('Again?');
   await questionBox(page).press('Enter');
   await expect(card(page)).toContainText('Reload this page to continue.');
-  await expect(asked(page)).toHaveText(['Why?', 'Again?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why?', 'Again?']);
 });

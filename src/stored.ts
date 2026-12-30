@@ -1,5 +1,6 @@
 // How threads are written to storage, and read back. What is read may be damaged,
 // or written by a later version, so all of it is checked. No DOM, no storage here.
+import { chooseColour, COLOURS } from './colours.ts';
 import { CHAT_PATH } from './page-markers.ts';
 import { PROBLEMS } from './problems.ts';
 import { isRunning, type Anchor, type Thread, type Turn } from './thread.ts';
@@ -11,18 +12,22 @@ export const THREAD = 'thread:';
 /** A thread's frozen chat is kept apart, so that it is written only once. */
 export const TRANSCRIPT = 'transcript:';
 
-export const recordOf = ({ chat, passage, anchor, context, turns, unsent, unread }: Thread) => ({
+/** A thread as read back. One saved before threads had colours has none yet. */
+export type SavedThread = Omit<Thread, 'colour'> & { colour?: number };
+
+export const recordOf = ({ chat, passage, anchor, context, colour, turns, unsent, unread }: SavedThread) => ({
   v: VERSION,
   chat,
   passage,
   anchor,
   context,
+  colour,
   turns,
   unsent,
   unread,
 });
 
-export const recordsOf = (thread: Thread): Record<string, object> => ({
+export const recordsOf = (thread: SavedThread): Record<string, object> => ({
   [THREAD + thread.id]: recordOf(thread),
   [TRANSCRIPT + thread.id]: { v: VERSION, text: thread.transcript },
 });
@@ -43,6 +48,8 @@ export const isAnchor = (value: unknown): value is Anchor =>
   isText(value.suffix) &&
   isWhole(value.start);
 
+export const isColour = (value: unknown): value is number => isWhole(value) && (value as number) < COLOURS;
+
 const STATES = ['waiting', 'answering', 'done', 'stopped', 'failed'];
 
 export const isTurn = (value: unknown): value is Turn =>
@@ -56,14 +63,15 @@ export const isTurn = (value: unknown): value is Turn =>
 /** A thread's own record, or null if it can't be read whole. */
 export function parseRecord(record: unknown): ReturnType<typeof recordOf> | null {
   if (!isObject(record) || record.v !== VERSION) return null;
-  const { chat, passage, anchor, context, turns, unsent, unread } = record;
+  const { chat, passage, anchor, context, colour, turns, unsent, unread } = record;
   if (!isChatPath(chat) || !isFilled(passage) || !isAnchor(anchor) || !isText(context) || !isText(unsent)) return null;
   if (typeof unread !== 'boolean' || !Array.isArray(turns) || !turns.length || !turns.every(isTurn)) return null;
-  return { v: VERSION, chat, passage: passage as string, anchor, context, turns, unsent, unread };
+  if (!(colour === undefined || isColour(colour))) return null;
+  return { v: VERSION, chat, passage: passage as string, anchor, context, colour, turns, unsent, unread };
 }
 
 /** The thread saved under `id`, or null if it can't be read whole. */
-export function parseThread(id: string, record: unknown, transcript: unknown): Thread | null {
+export function parseThread(id: string, record: unknown, transcript: unknown): SavedThread | null {
   const read = parseRecord(record);
   if (!read || !isObject(transcript) || transcript.v !== VERSION) return null;
   if (!(transcript.text === null || isText(transcript.text))) return null;
@@ -83,4 +91,15 @@ export function putTurn(turns: Turn[], turn: Turn, replaces?: string): Turn[] {
   const kept = turns.filter((other) => other.id !== replaces);
   const at = kept.findIndex((other) => other.id === turn.id);
   return at === -1 ? [...kept, turn] : kept.with(at, turn);
+}
+
+/** `threads` with a colour for each that lacks one, taken in turn. */
+export function withColours(threads: SavedThread[]): Thread[] {
+  const used = threads.flatMap((thread) => thread.colour ?? []);
+  return threads.map((thread) => {
+    if (thread.colour !== undefined) return thread as Thread;
+    const colour = chooseColour(used);
+    used.push(colour);
+    return { ...thread, colour };
+  });
 }

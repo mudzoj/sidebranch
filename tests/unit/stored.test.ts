@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PROBLEMS } from '../../src/problems.ts';
-import { interrupted, parseThread, putTurn, recordsOf } from '../../src/stored.ts';
+import { interrupted, parseThread, putTurn, recordsOf, withColours } from '../../src/stored.ts';
 import type { Thread, Turn } from '../../src/thread.ts';
 
 const turn = (id: string, more: Partial<Turn> = {}): Turn => ({
@@ -24,6 +24,7 @@ const thread: Thread = {
   unsent: 'and',
   unread: true,
   scroll: 40,
+  colour: 3,
 };
 
 test('a thread comes back as it was saved, its transcript kept apart', () => {
@@ -84,4 +85,19 @@ test('a turn is added, updated in place, or put where the one it retries was', (
   assert.deepEqual(ids(putTurn(turns, turn('c'), 'b')), ['a:a.', 'c:c.']);
   // Already replaced, by another tab say: nothing else is taken out.
   assert.deepEqual(ids(putTurn(turns, turn('c'), 'gone')), ['a:a.', 'b:b.', 'c:c.']);
+});
+
+test('a thread saved before colours is read, and one with a colour that is not one of ours is not', () => {
+  const { 'thread:abc': record, 'transcript:abc': transcript } = recordsOf(thread) as any;
+  const { colour, ...old } = record;
+  assert.equal(colour, 3);
+  assert.equal(parseThread('abc', old, transcript)?.colour, undefined);
+  assert.equal(parseThread('abc', old, transcript)?.passage, 'slowly in the morning');
+  for (const bad of [-1, 6, 1.5, '1', null]) assert.equal(parseThread('abc', { ...record, colour: bad }, transcript), null, String(bad));
+});
+
+test('threads without a colour get ones the others have not taken, and the rest keep theirs', () => {
+  const of = (id: string, colour?: number) => ({ ...thread, id, colour });
+  const coloured = withColours([of('a'), of('b', 0), of('c'), of('d', 2)]);
+  assert.deepEqual(coloured.map((t) => [t.id, t.colour]), [['a', 1], ['b', 0], ['c', 3], ['d', 2]]);
 });

@@ -1,22 +1,24 @@
-import { addKey, contextLine, asked, conversation, askButton, askInCard, askCard, answer, addApiKey, boxOf, select, card, quote, expect, KEY, keyBox, openCard, openSettings, questionBox, test } from './harness.ts';
+import { addKey, contextLine, asked, conversation, askButton, askInCard, askCard, answer, addApiKey, boxOf, select, card, quote, expect, KEY, keyBox, openCard, openSettings, questionBox, test, explained, holdKey } from './harness.ts';
 import type { Page } from '@playwright/test';
 
 test('with a key, Enter answers inside the card, under the quote', async ({ page, api }) => {
   await addKey(page);
   await openCard(page);
+  await explained(page);
   await questionBox(page).fill('Why the morning?');
   await questionBox(page).press('Enter');
   await expect(answer(page)).toHaveText('Morning water soaks in before the heat.');
   await expect(answer(page)).not.toContainText('SECRET THOUGHTS');
 
   // The question shows above its answer, and the box is ready for the next.
-  await expect(asked(page)).toHaveText(['Why the morning?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why the morning?']);
   await expect(questionBox(page)).toHaveValue('');
   await expect(askCard(page)).toBeVisible();
   await expect(addApiKey(page)).toBeHidden();
   expect(page.context().pages()).toHaveLength(1);
 
-  const [sent, ...more] = api.asked();
+  // The explanation, then the question.
+  const [sent, next, ...more] = api.asked();
   expect(more).toEqual([]);
   expect(sent!.headers.authorization).toBe(`Bearer ${KEY}`);
   expect(sent!.headers['anthropic-beta']).toBe('server-side-fallback-2026-07-01');
@@ -31,7 +33,9 @@ test('with a key, Enter answers inside the card, under the quote', async ({ page
   expect(chat.text).toContain('How should I look after tomato plants?');
   expect(ask.cache_control).toEqual({ type: 'ephemeral' });
   expect(ask.text).toContain('> slowly in the morning');
-  expect(ask.text).toContain('Why the morning?');
+  expect(ask.text).toContain('Explain this');
+  expect(next!.body.messages[0].content[0].text).toBe(chat.text);
+  expect(next!.body.messages.at(-1).content[0]).toEqual({ type: 'text', text: 'Why the morning?', cache_control: { type: 'ephemeral' } });
 });
 
 test('a card already open turns into the question box when a key is saved', async ({ page, api }) => {
@@ -45,11 +49,12 @@ test('a card already open turns into the question box when a key is saved', asyn
   await expect(askCard(page)).toBeVisible();
   await expect(addApiKey(page)).toBeHidden();
   await expect(quote(page)).toHaveText('slowly in the morning');
-  await expect(contextLine(page)).toHaveText('Includes 3 messages, text only');
+  await explained(page);
+  await expect(contextLine(page)).toHaveText('Includes 3 messages from when you started this thread.');
   await page.keyboard.type('Why?');
   await page.keyboard.press('Enter');
   await expect(answer(page)).toContainText('before the heat');
-  expect(api.asked()).toHaveLength(1);
+  expect(api.asked()).toHaveLength(2);
 });
 
 async function removeKey(page: Page) {
@@ -91,7 +96,7 @@ test('without a key, a thread can still be read, with how to add one below it', 
   await removeKey(page);
   await select(page, '#water', 'slowly in the morning');
   await askButton(page).click();
-  await expect(asked(page)).toHaveText(['Why the morning?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why the morning?']);
   await expect(answer(page)).toContainText('before the heat');
   await expect(addApiKey(page)).toBeFocused();
   await expect(questionBox(page)).toBeHidden();
@@ -127,10 +132,13 @@ test('the chosen model is the one asked, with no fallback for Haiku', async ({ p
   await page.bringToFront();
   await askInCard(page);
   await expect(answer(page)).toContainText('before the heat');
-  const [sent] = api.asked();
-  expect(sent!.body.model).toBe('claude-haiku-5-5');
-  expect(sent!.body.fallbacks).toBeUndefined();
-  expect(sent!.headers['anthropic-beta']).toBeUndefined();
+  // The explanation and the question alike.
+  expect(api.asked()).toHaveLength(2);
+  for (const sent of api.asked()) {
+    expect(sent.body.model).toBe('claude-haiku-5-5');
+    expect(sent.body.fallbacks).toBeUndefined();
+    expect(sent.headers['anthropic-beta']).toBeUndefined();
+  }
 });
 
 test('several tabs can ask at once, each getting its own answer', async ({ page, api }) => {
@@ -158,7 +166,7 @@ test('the answer shows its Markdown, and the whole of it can be copied', async (
   api.reply({ steps: [{ text: '- **Early**\n- ' }, { hold: true }, { text: 'Late' }] });
   await askInCard(page);
   await expect(answer(page).locator('strong')).toHaveText('Early');
-  const copy = card(page).getByRole('button', { name: 'Copy answer' });
+  const copy = card(page).locator('.turn').last().getByRole('button', { name: 'Copy answer' });
   await expect(copy).toBeHidden();
   api.release();
   await expect(answer(page).getByRole('listitem')).toHaveText(['Early', 'Late']);
@@ -192,13 +200,15 @@ test('the answer is followed only while the reader is at its end', async ({ page
 
 test('the passage shrinks to two lines once there is an answer, which gets the room', async ({ page, api }) => {
   await addKey(page);
-  api.reply({ steps: [{ text: lines(0, 30) }] });
+  api.explain({ steps: [{ text: lines(0, 30) }] });
+  // Held back, so that the card can be measured before there is an answer.
+  const release = await holdKey(page);
+  await page.reload();
   await page.locator('#water').evaluate((p) => (p.textContent = 'Water them slowly in the morning. '.repeat(12)));
   await select(page, '#water');
   await askButton(page).click();
   const before = (await boxOf(quote(page))).height;
-  await questionBox(page).fill('Why?');
-  await questionBox(page).press('Enter');
+  await release();
   await expect(answer(page)).toContainText('Line 29.');
   const after = (await boxOf(quote(page))).height;
   expect(after).toBeLessThan(before);
@@ -215,6 +225,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     api.reply({ steps: [{ text: lines(0, 30) }, { hold: true }] });
     await openCard(page);
+    await explained(page);
     await questionBox(page).fill('Why?');
     await questionBox(page).press('Enter');
     await expect(answer(page)).toContainText('Line 29.');

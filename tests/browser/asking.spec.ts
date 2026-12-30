@@ -1,4 +1,4 @@
-import { addApiKey, addKey, answer, askCard, asked, boxOf, card, contextLine, expect, extensionUrl, openCard, questionBox, quoteText, test } from './harness.ts';
+import { addApiKey, addKey, answer, askCard, asked, boxOf, card, contextLine, expect, extensionUrl, openCard, questionBox, quoteText, test, explained, holdKey } from './harness.ts';
 import type { Locator, Page } from '@playwright/test';
 
 test('without a key, the card offers to add one in place of the question box', async ({ page }) => {
@@ -49,6 +49,9 @@ test('a card opened after the extension is reloaded says to reload the page', as
 
 test('after the extension is updated, an open card keeps the question and says to reload', async ({ page }) => {
   await addKey(page);
+  // Still finding out about the key, so that nothing has been asked yet.
+  await holdKey(page);
+  await page.reload();
   const old = await worker(page);
   await openCard(page);
   await questionBox(page).fill('Why?');
@@ -64,13 +67,15 @@ test('the question box is ready to type in, without moving the chat', async ({ p
   await page.locator('#scroller').evaluate((scroller) => (scroller.scrollTop = 30));
   await openCard(page);
   await expect(questionBox(page)).toBeFocused();
-  await expect(questionBox(page)).toHaveAttribute('placeholder', 'Ask about this...');
+  await explained(page);
+  await expect(questionBox(page)).toHaveAttribute('placeholder', 'Ask a follow-up...');
   expect(await page.locator('#scroller').evaluate((scroller) => scroller.scrollTop)).toBe(30);
 });
 
 test('Shift+Enter adds a line, and nothing blank or half composed is sent', async ({ page, api }) => {
   await addKey(page);
   await openCard(page);
+  await explained(page);
   await questionBox(page).press('Enter');
   await questionBox(page).fill('   ');
   await questionBox(page).press('Enter');
@@ -84,19 +89,21 @@ test('Shift+Enter adds a line, and nothing blank or half composed is sent', asyn
   await questionBox(page).dispatchEvent('keydown', { key: 'Enter', isComposing: true });
   await questionBox(page).dispatchEvent('keydown', { key: 'Enter', keyCode: 229 });
   await page.waitForTimeout(500);
-  expect(api.asked()).toEqual([]);
+  // Only the explanation.
+  expect(api.asked()).toHaveLength(1);
   await expect(questionBox(page)).toHaveValue('one\ntwo');
 });
 
 test('the button sends too, once however often it is pressed', async ({ page, api }) => {
   await addKey(page);
   await openCard(page);
+  await explained(page);
   await questionBox(page).fill('Why?');
   await askCard(page).dblclick();
   await expect(answer(page)).toContainText('before the heat');
   await page.waitForTimeout(300);
-  expect(api.asked()).toHaveLength(1);
-  await expect(asked(page)).toHaveText(['Why?']);
+  expect(api.asked()).toHaveLength(2);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why?']);
 });
 
 test("typing and pasting in the card are not the page's business", async ({ page }) => {

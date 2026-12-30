@@ -1,4 +1,4 @@
-import { addKey, answer, askButton, askInCard, asked, boxOf, card, expect, overlaps, questionBox, quote, select, test } from './harness.ts';
+import { addKey, answer, askButton, askInCard, asked, boxOf, card, expect, overlaps, questionBox, quote, select, test, explained, holdKey, highlighted } from './harness.ts';
 import type { Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => addKey(page));
@@ -8,13 +8,12 @@ const list = (page: Page) => page.getByRole('dialog', { name: 'Side threads' });
 const entries = (page: Page) => list(page).getByRole('listitem');
 const open = (page: Page, question: string) => list(page).getByRole('button', { name: new RegExp(`^(?!Delete).*${question}`) });
 const remove = (page: Page, question: string) => list(page).getByRole('button', { name: `Delete thread: ${question}` });
-const highlighted = (page: Page) =>
-  page.evaluate(() => [...((CSS as any).highlights.get('sidebranch-thread') ?? [])].map((range: Range) => range.toString()));
 
 /** Starts a thread on all of the first text in `selector`, then closes the card. */
 async function thread(page: Page, selector: string, question: string) {
   await select(page, selector);
   await askButton(page).click();
+  await explained(page);
   await questionBox(page).fill(question);
   await questionBox(page).press('Enter');
   await expect(answer(page)).toContainText('before the heat');
@@ -39,6 +38,9 @@ test('a button counts the threads, once there are any, and lists them in page or
 });
 
 test('there is no button before anything is asked', async ({ page }) => {
+  // Held back, so that the card opens with nothing asked.
+  await holdKey(page);
+  await page.reload();
   await select(page, '#water');
   await askButton(page).click();
   await page.keyboard.press('Escape');
@@ -53,7 +55,7 @@ test('choosing a thread opens it and brings its passage into view', async ({ pag
   await listButton(page).click();
   await open(page, 'Morning').click();
   await expect(list(page)).toBeHidden();
-  await expect(asked(page)).toHaveText(['Morning?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Morning?']);
   await expect(page.locator('#water')).toBeInViewport();
   await expect(card(page).getByText("can't be found")).toBeHidden();
 });
@@ -66,7 +68,7 @@ test('a thread whose passage is gone still opens, and says so', async ({ page })
   await open(page, 'Morning').click();
   await expect(quote(page)).toContainText('Water them slowly');
   await expect(card(page).getByText("This passage isn't on screen or can't be found.")).toBeVisible();
-  await expect(asked(page)).toHaveText(['Morning?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Morning?']);
   await expect(card(page)).toBeInViewport();
 });
 

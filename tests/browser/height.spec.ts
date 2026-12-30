@@ -1,10 +1,10 @@
-import { addKey, answer, askInCard, boxOf, card, conversation, expect, overlaps, questionBox, selectionBox, askButton, select, test } from './harness.ts';
+import { addKey, answer, askInCard, boxOf, card, conversation, expect, overlaps, questionBox, selectionBox, askButton, select, test, openCard, explained } from './harness.ts';
 import type { Page } from '@playwright/test';
 
 test('a short answer gets a card no taller than it needs', async ({ page }) => {
   await addKey(page);
-  await askInCard(page);
-  await expect(answer(page)).toHaveText('Morning water soaks in before the heat.');
+  await openCard(page);
+  await explained(page);
   const copy = await boxOf(card(page).getByRole('button', { name: 'Copy answer' }));
   expect((await boxOf(questionBox(page))).y - copy.bottom, 'blank under the answer').toBeLessThan(20);
   expect((await boxOf(card(page))).height).toBeLessThan(300);
@@ -18,8 +18,6 @@ async function askLower(page: Page, down: number) {
   await select(page, '#water', 'slowly in the morning');
   const passage = await selectionBox(page);
   await askButton(page).click();
-  await questionBox(page).fill('Why?');
-  await questionBox(page).press('Enter');
   return passage;
 }
 
@@ -29,7 +27,7 @@ for (const [where, down] of [
 ] as const) {
   test(`with the passage ${where}, the card grows with the answer on one side of it, then scrolls inside`, async ({ page, api }) => {
     await addKey(page);
-    api.reply({
+    api.explain({
       steps: [{ text: lines(0, 1) }, { hold: true }, { text: lines(1, 6) }, { hold: true }, { text: lines(6, 40) }, { hold: true }],
     });
     const passage = await askLower(page, down);
@@ -81,7 +79,7 @@ test('the next question starts the card fitting afresh', async ({ page, api }) =
   await card(page).getByRole('button', { name: 'Retry' }).click();
   await expect(answer(page)).toHaveText('Yes.');
   await expect(async () => {
-    const copy = await boxOf(card(page).getByRole('button', { name: 'Copy answer' }));
+    const copy = await boxOf(card(page).locator('.turn').last().getByRole('button', { name: 'Copy answer' }));
     expect((await boxOf(questionBox(page))).y - copy.bottom).toBeLessThan(20);
   }).toPass({ timeout: 2000 });
 });

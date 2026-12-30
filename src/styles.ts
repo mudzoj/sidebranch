@@ -1,5 +1,21 @@
+// The colours that mark threads, the same as the highlights' in static/page.css.
+const MARKS = ['234 88 12', '37 99 235', '22 163 74', '219 39 119', '147 51 234', '202 158 0'];
+
 // Scoped to the shadow root, so these can't leak into the page, nor the page's into them.
 export const styles = `
+${MARKS.map((rgb, colour) => `[data-colour='${colour}'] {\n  --mark: rgb(${rgb});\n}`).join('\n')}
+.swatch {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: var(--mark);
+}
+.threads .swatch {
+  margin: 0;
+}
 :host {
   all: initial;
   color-scheme: light dark;
@@ -101,6 +117,7 @@ textarea {
 }
 .answering[hidden],
 .answer[hidden],
+.swatch[hidden],
 .compose[hidden],
 .setup[hidden],
 button[hidden] {
@@ -330,7 +347,7 @@ blockquote {
   padding: 4px 0 4px 10px;
   overflow: auto;
   overscroll-behavior: contain;
-  border-left: 3px solid light-dark(#8a8a8a, #8f8f8f);
+  border-left: 3px solid var(--mark, light-dark(#8a8a8a, #8f8f8f));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

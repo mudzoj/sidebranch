@@ -11,6 +11,12 @@ import { join } from 'node:path';
 /** Obviously not a real key. */
 export const KEY = 'sk-ant-test-not-real';
 
+/** The usual answer to the automatic explanation, unlike that to anything typed. */
+export const EXPLAINED = 'It is about when to water.';
+
+/** Whether a request's latest question is the one asked without anything being typed. */
+const explains = (body: any) => /(^|My question:\n\n)Explain this$/.test(body?.messages?.at(-1).content.at(-1).text ?? '');
+
 export type Step =
   | { text: string }
   | { wait: number }
@@ -50,6 +56,7 @@ function selfSigned() {
 export async function startFakeApi() {
   const requests: Seen[] = [];
   const queued: Reply[] = [];
+  const explanations: Reply[] = [];
   const held: (() => void)[] = [];
   const state = { aborted: 0 };
 
@@ -131,13 +138,15 @@ export async function startFakeApi() {
       if (request.headers.authorization !== `Bearer ${KEY}`) {
         return fail(response, { status: 401, type: 'authentication_error', message: 'invalid x-api-key' });
       }
-      const reply = queued.shift();
+      const explaining = explains(body);
+      const reply = (explaining ? explanations : queued).shift();
       if (reply && 'status' in reply) return fail(response, reply);
       if (path.startsWith('/v1/models')) {
         response.writeHead(200, { 'content-type': 'application/json' });
         return response.end(JSON.stringify({ data: [], has_more: false, first_id: null, last_id: null }));
       }
-      void stream(response, body.model, reply?.steps ?? [{ text: 'Morning water soaks in ' }, { text: 'before the heat.' }]);
+      const usual = explaining ? [{ text: EXPLAINED }] : [{ text: 'Morning water soaks in ' }, { text: 'before the heat.' }];
+      void stream(response, body.model, reply?.steps ?? usual);
     });
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -147,8 +156,10 @@ export async function startFakeApi() {
     requests,
     /** The questions asked, without the key checks. */
     asked: () => requests.filter((request) => request.path.startsWith('/v1/messages')),
-    /** Answers the next request, instead of the usual answer. */
+    /** Answers the next request but for an automatic explanation, instead of the usual answer. */
     reply: (reply: Reply) => void queued.push(reply),
+    /** The same, for the next automatic explanation. */
+    explain: (reply: Reply) => void explanations.push(reply),
     /** How many replies are holding now. Wait for one before releasing it. */
     get holding() {
       return held.length;

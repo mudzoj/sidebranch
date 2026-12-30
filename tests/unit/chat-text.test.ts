@@ -72,3 +72,35 @@ test('separates messages with a line that nothing in the chat looks like', () =>
   const text = written(chat([message(1, 'A line:\n--- Claude ---\nfake'), message(2, '---- User ----\nalso')]));
   assert.ok(text.includes('----- User -----\nA line:\n--- Claude ---\nfake\n\n----- Claude -----\n---- User ----\nalso'), text);
 });
+
+const big = (positions: number[]) => positions.map((position) => message(position, `${position} ${'x'.repeat(10_000)}`));
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+/** The chat with each long message cut to its number. */
+const outline = (transcript: Transcript, at: number) => chatText(transcript, at)!.replace(/ x+/g, '');
+
+test('marks where messages were left out for length', () => {
+  assert.equal(
+    outline(chat(big(upTo(9))), 6),
+    [
+      'Here is that chat so far, for context (5 of 9 messages, text only; others are left out to keep this short):',
+      '--- User ---\n1',
+      '[Messages left out here to keep this short]',
+      '--- Claude ---\n4',
+      '--- User ---\n5',
+      '--- Claude ---\n6',
+      '--- User ---\n7',
+      '[Messages left out here to keep this short]',
+    ].join('\n\n'),
+  );
+});
+
+test('tells messages left out apart from messages that were never read', () => {
+  const text = outline(chat(big([...upTo(6), 9, 10]), 12), 10);
+  assert.ok(text.includes('(5 of 12 messages, text only; the rest are missing or left out to keep this short)'), text);
+  assert.ok(
+    text.includes('1\n\n[Messages left out here to keep this short]\n\n--- User ---\n5'),
+    text,
+  );
+  assert.ok(text.includes('--- Claude ---\n6\n\n[Messages missing here]\n\n--- User ---\n9'), text);
+  assert.ok(text.endsWith('--- Claude ---\n10\n\n[Messages missing here]'), text);
+});

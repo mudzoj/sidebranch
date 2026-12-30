@@ -1,8 +1,15 @@
 // What is typed before anything has been asked is kept while the page is open.
-import { addKey, answer, card, expect, openCard, questionBox, select, test } from './harness.ts';
+import { addKey, answer, card, expect, openCard, questionBox, select, test, holdKey } from './harness.ts';
 import type { Page } from '@playwright/test';
 
-test.beforeEach(async ({ page }) => addKey(page));
+// With a key that is known, opening a card asks at once. These are about a card
+// with nothing asked yet, so the key is held back until something is sent.
+let release: () => Promise<void>;
+test.beforeEach(async ({ page }) => {
+  await addKey(page);
+  release = await holdKey(page);
+  await page.reload();
+});
 
 const close = (page: Page) => card(page).getByRole('button', { name: 'Close' }).click();
 const listButton = (page: Page) => page.getByRole('button', { name: /^Side threads/ });
@@ -63,6 +70,7 @@ test('what has been sent, or wiped, does not come back', async ({ page }) => {
   await questionBox(page).fill('Why?');
   await close(page);
   await openCard(page);
+  await release();
   await questionBox(page).press('Enter');
   await expect(answer(page)).toContainText('before the heat');
   await close(page);

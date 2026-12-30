@@ -13,7 +13,7 @@ test('a key that stops working points to settings', async ({ page, api }) => {
   await askInCard(page);
   await expect(problem(page)).toHaveText("Anthropic didn't accept your API key. Check it in settings.");
   await expect(retry(page)).toBeHidden();
-  await expect(asked(page)).toHaveText(['Why?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why?']);
   const opened = page.context().waitForEvent('page');
   await openSettingsButton(page).click();
   await (await opened).waitForURL(await extensionUrl(page.context(), 'options.html'));
@@ -40,7 +40,8 @@ test('a chat too long for the model is said to be, with nothing trimmed or retri
   await askInCard(page);
   await expect(problem(page)).toContainText('This chat is too long for this model');
   await expect(retry(page)).toBeHidden();
-  expect(api.asked()).toHaveLength(1);
+  // The explanation, then the question.
+  expect(api.asked()).toHaveLength(2);
 });
 
 const cutShort: [string, Reply, string, boolean][] = [
@@ -57,7 +58,7 @@ for (const [name, reply, words, canRetry] of cutShort) {
     await expect(problem(page)).toContainText('The answer above is incomplete.');
     await expect(answer(page)).toHaveText('Part');
     await expect(retry(page)).toBeVisible({ visible: canRetry });
-    await expect(asked(page)).toHaveText(['Why?']);
+    await expect(asked(page)).toHaveText(['Explain this', 'Why?']);
   });
 }
 
@@ -72,5 +73,5 @@ test('a long wait asked for by a rate limit is not sat through', async ({ page, 
   api.reply({ status: 429, type: 'rate_limit_error', headers: { 'retry-after': '60' } });
   await askInCard(page);
   await expect(problem(page)).toContainText('Too many requests');
-  expect(api.asked()).toHaveLength(1);
+  expect(api.asked()).toHaveLength(2);
 });

@@ -248,6 +248,14 @@ export function createCollector(onChange: () => void = () => {}) {
       for (const holder of holders()) dirty.add(holder);
       flush();
     },
+    /** The place among the messages of the one `element` is in, or null if it can't be told. */
+    place(element: Element): number | null {
+      if (!unmarked) return messagePosition(element);
+      // Unmarked messages are numbered as they stand on the page.
+      const present = holders().filter((holder) => !leftOver(holder) && hasMessage(holder));
+      const holder = holderOf(element);
+      return (holder && present.indexOf(holder) + 1) || null;
+    },
     /** Everything seen of the chat on screen, or null if this isn't a chat. */
     transcript(): Transcript | null {
       if (dirty.size || timer !== undefined || location.pathname !== chat) flush();

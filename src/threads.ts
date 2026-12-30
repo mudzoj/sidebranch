@@ -2,7 +2,7 @@
 import { askForAnswer } from './answer.ts';
 import { CHAT_PATH } from './page-markers.ts';
 import { isChatPath } from './stored.ts';
-import { historyOf, isRunning, type Thread, type Turn } from './thread.ts';
+import { givesWay, historyOf, isRunning, type Thread, type Turn } from './thread.ts';
 
 /** `onChange` hears of every change to a thread's turns. */
 export function createThreads(onChange: (thread: Thread) => void) {
@@ -28,8 +28,8 @@ export function createThreads(onChange: (thread: Thread) => void) {
   }
 
   /** Asks `question` after the turns in `before`, and follows the answer. */
-  function run(thread: Thread, question: string, before: Turn[], replaces?: string) {
-    const turn: Turn = { id: crypto.randomUUID(), question, answer: '', state: 'waiting', problem: null };
+  function run(thread: Thread, question: string, before: Turn[], replaces?: string, automatic?: boolean) {
+    const turn: Turn = { id: crypto.randomUUID(), question, answer: '', state: 'waiting', problem: null, ...(automatic && { automatic }) };
     thread.turns = [...before, turn];
     const update = (change: Partial<Turn>) => {
       // The page may have moved to another chat without anything having noticed.
@@ -41,9 +41,9 @@ export function createThreads(onChange: (thread: Thread) => void) {
     };
     edited(thread);
     // A page without an address of its own has nowhere to keep a thread for.
-    const { chat, passage, anchor, context } = thread;
+    const { chat, passage, anchor, context, colour } = thread;
     const save = isChatPath(chat)
-      ? { thread: thread.id, turn: turn.id, replaces, ...(!thread.stored && { seed: { chat, passage, anchor, context, turns: before } }) }
+      ? { thread: thread.id, turn: turn.id, replaces, ...(!thread.stored && { seed: { chat, passage, anchor, context, colour, turns: before } }) }
       : undefined;
     running.set(
       thread,
@@ -81,10 +81,14 @@ export function createThreads(onChange: (thread: Thread) => void) {
       removed.delete(thread.id);
       threads.push(thread);
     },
-    /** A thread takes one question at a time: while one is being answered, others wait. */
-    ask(thread: Thread, question: string): boolean {
+    /**
+     * A thread takes one question at a time: while one is being answered, others
+     * wait, unless it is only an automatic explanation, which is stopped.
+     */
+    ask(thread: Thread, question: string, automatic?: boolean): boolean {
+      if (givesWay(thread.turns.at(-1))) stop(thread);
       if (busy(thread)) return false;
-      run(thread, question, thread.turns);
+      run(thread, question, thread.turns, undefined, automatic);
       return true;
     },
     /** Asks the latest question again, in its place. */

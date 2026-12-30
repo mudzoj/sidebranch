@@ -2,7 +2,7 @@
 import { isModelId, type ModelId } from './models.ts';
 import type { Problem } from './problems.ts';
 import type { Question } from './request.ts';
-import { isAnchor, isChatPath, isTurn } from './stored.ts';
+import { isAnchor, isChatPath, isColour, isTurn } from './stored.ts';
 import type { Anchor, Thread, Turn } from './thread.ts';
 
 /** From a chat: show the settings page. */
@@ -49,6 +49,7 @@ export interface Seed {
   passage: string;
   anchor: Anchor;
   context: string;
+  colour: number;
   /** The turns before the one being asked. */
   turns: Turn[];
 }
@@ -123,8 +124,8 @@ function isSave(value: unknown): boolean {
 
 function isSeed(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false;
-  const { chat, passage, anchor, context, turns } = value as Record<string, unknown>;
-  return isChatPath(chat) && isText(passage) && isAnchor(anchor) && typeof context === 'string' && Array.isArray(turns) && turns.every(isTurn);
+  const { chat, passage, anchor, context, colour, turns } = value as Record<string, unknown>;
+  return isChatPath(chat) && isText(passage) && isAnchor(anchor) && typeof context === 'string' && isColour(colour) && Array.isArray(turns) && turns.every(isTurn);
 }
 
 const isHistory = (value: unknown) =>

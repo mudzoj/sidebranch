@@ -2,17 +2,30 @@
  * The one style Sidebranch gives the page itself. The browser applies it, so the
  * page's content security policy has no say in it.
  *
- * Seen through, to suit light and dark pages, and underlined, so that colour
- * isn't the only sign.
+ * Seen through, to suit light and dark pages. Each thread's colour is one of six,
+ * the same as in src/styles.ts. Underlines, so that colour isn't the only sign:
+ * dotted once read, wavy while unread, and solid and stronger while its card is open.
  */
-::highlight(sidebranch-thread) {
-  background-color: rgb(217 119 66 / 0.18);
-  text-decoration: underline dotted rgb(217 119 66) 2px;
-}
-::highlight(sidebranch-thread-unread) {
-  background-color: rgb(217 119 66 / 0.4);
-  text-decoration: underline solid rgb(217 119 66) 3px;
-}
+::highlight(sidebranch-thread-0) { background-color: rgb(234 88 12 / 0.35); text-decoration: underline dotted rgb(234 88 12) 2px; }
+::highlight(sidebranch-thread-1) { background-color: rgb(37 99 235 / 0.35); text-decoration: underline dotted rgb(37 99 235) 2px; }
+::highlight(sidebranch-thread-2) { background-color: rgb(22 163 74 / 0.35); text-decoration: underline dotted rgb(22 163 74) 2px; }
+::highlight(sidebranch-thread-3) { background-color: rgb(219 39 119 / 0.35); text-decoration: underline dotted rgb(219 39 119) 2px; }
+::highlight(sidebranch-thread-4) { background-color: rgb(147 51 234 / 0.35); text-decoration: underline dotted rgb(147 51 234) 2px; }
+::highlight(sidebranch-thread-5) { background-color: rgb(202 158 0 / 0.35); text-decoration: underline dotted rgb(202 158 0) 2px; }
+
+::highlight(sidebranch-unread-0) { background-color: rgb(234 88 12 / 0.35); text-decoration: underline wavy rgb(234 88 12) 2px; }
+::highlight(sidebranch-unread-1) { background-color: rgb(37 99 235 / 0.35); text-decoration: underline wavy rgb(37 99 235) 2px; }
+::highlight(sidebranch-unread-2) { background-color: rgb(22 163 74 / 0.35); text-decoration: underline wavy rgb(22 163 74) 2px; }
+::highlight(sidebranch-unread-3) { background-color: rgb(219 39 119 / 0.35); text-decoration: underline wavy rgb(219 39 119) 2px; }
+::highlight(sidebranch-unread-4) { background-color: rgb(147 51 234 / 0.35); text-decoration: underline wavy rgb(147 51 234) 2px; }
+::highlight(sidebranch-unread-5) { background-color: rgb(202 158 0 / 0.35); text-decoration: underline wavy rgb(202 158 0) 2px; }
+
+::highlight(sidebranch-open-0) { background-color: rgb(234 88 12 / 0.6); text-decoration: underline solid rgb(234 88 12) 3px; }
+::highlight(sidebranch-open-1) { background-color: rgb(37 99 235 / 0.6); text-decoration: underline solid rgb(37 99 235) 3px; }
+::highlight(sidebranch-open-2) { background-color: rgb(22 163 74 / 0.6); text-decoration: underline solid rgb(22 163 74) 3px; }
+::highlight(sidebranch-open-3) { background-color: rgb(219 39 119 / 0.6); text-decoration: underline solid rgb(219 39 119) 3px; }
+::highlight(sidebranch-open-4) { background-color: rgb(147 51 234 / 0.6); text-decoration: underline solid rgb(147 51 234) 3px; }
+::highlight(sidebranch-open-5) { background-color: rgb(202 158 0 / 0.6); text-decoration: underline solid rgb(202 158 0) 3px; }
 
 html:has(sidebranch-root[data-over]) [data-testid='assistant-message'],
 html:has(sidebranch-root[data-over]) [data-testid='assistant-message'] * {

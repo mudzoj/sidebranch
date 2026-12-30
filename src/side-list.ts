@@ -1,5 +1,5 @@
 // The "Side threads" button and the list it opens.
-import type { Thread } from './thread.ts';
+import { EXPLAIN, type Thread } from './thread.ts';
 
 export interface ListActions {
   /** The threads of the chat on screen, in page order. */
@@ -52,7 +52,9 @@ export function createSideList(actions: ListActions) {
       ...rows.map((row) => {
         const { thread } = row;
         const item = document.createElement('li');
-        const question = thread.turns[0]!.question;
+        // The user's own first question says more than the automatic one, which they all share.
+        const own = thread.turns.find((turn) => turn.question !== EXPLAIN)?.question;
+        const question = own ?? EXPLAIN;
         let first: HTMLButtonElement;
         if (row.deleted) {
           first = button('Undo');
@@ -63,6 +65,7 @@ export function createSideList(actions: ListActions) {
           });
           item.append(span('gone', 'Thread deleted.'), first);
         } else {
+          item.dataset.colour = String(thread.colour);
           first = button('', 'entry');
           first.append(span('snippet', thread.passage), span('first', question));
           first.addEventListener('click', () => {
@@ -70,13 +73,13 @@ export function createSideList(actions: ListActions) {
             actions.open(thread);
           });
           const remove = button('Delete');
-          remove.setAttribute('aria-label', `Delete thread: ${question}`);
+          remove.setAttribute('aria-label', `Delete thread: ${own ?? thread.passage}`);
           remove.addEventListener('click', () => {
             row.deleted = true;
             actions.remove(thread);
             draw(row);
           });
-          item.append(first, remove);
+          item.append(span('swatch', ''), first, remove);
         }
         if (focus?.thread === thread) queueMicrotask(() => first.focus({ preventScroll: true }));
         return item;

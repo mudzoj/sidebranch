@@ -1,6 +1,6 @@
 // Saved threads where more than one thing is going on: two tabs, a chat changing
 // while they load, damaged storage, and who may ask for them.
-import { addKey, answer, answers, askInCard, asked, card, CHAT_URL, expect, inContentScript, keyBox, openSettings, questionBox, test } from './harness.ts';
+import { addKey, answer, answers, askInCard, asked, card, CHAT_URL, expect, inContentScript, keyBox, openSettings, questionBox, test, highlighted } from './harness.ts';
 import type { Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => addKey(page));
@@ -8,8 +8,6 @@ test.beforeEach(async ({ page }) => addKey(page));
 const close = (page: Page) => page.keyboard.press('Escape');
 const listButton = (page: Page) => page.getByRole('button', { name: /^Side threads \(\d+\)$/ });
 const list = (page: Page) => page.getByRole('dialog', { name: 'Side threads' });
-const highlighted = (page: Page) =>
-  page.evaluate(() => [...((CSS as any).highlights.get('sidebranch-thread') ?? [])].map((range: Range) => range.toString()));
 const worker = (page: Page) => page.context().serviceWorkers()[0]!;
 const stored = (page: Page) => worker(page).evaluate(() => chrome.storage.local.get<Record<string, any>>(null));
 const threadKeys = async (page: Page) => Object.keys(await stored(page)).filter((key) => key.startsWith('thread:'));
@@ -45,7 +43,7 @@ test('another tab on the chat shows the thread, and what is added to it', async 
   await openFromList(other);
   await openFromList(page);
   await ask(page, 'And then?');
-  await expect(asked(other)).toHaveText(['Why?', 'And then?']);
+  await expect(asked(other)).toHaveText(['Explain this', 'Why?', 'And then?']);
 });
 
 test('both tabs can add to one thread, and neither loses the other turns', async ({ page, api }) => {
@@ -57,16 +55,16 @@ test('both tabs can add to one thread, and neither loses the other turns', async
   await ask(page, 'First tab?');
   await expect.poll(() => api.holding).toBe(1);
   // The other tab sees it arriving, can't stop it, and waits to ask.
-  await expect(asked(other)).toHaveText(['Why?', 'First tab?']);
+  await expect(asked(other)).toHaveText(['Explain this', 'Why?', 'First tab?']);
   await expect(card(other).getByRole('button', { name: 'Stop' })).toBeHidden();
   api.release();
   await expect(answer(other)).toHaveText('Slow one.');
   await ask(other, 'Second tab?');
-  await expect(answers(other)).toHaveCount(3);
-  await expect(asked(page)).toHaveText(['Why?', 'First tab?', 'Second tab?']);
+  await expect(answers(other)).toHaveCount(4);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why?', 'First tab?', 'Second tab?']);
   await page.reload();
   await openFromList(page);
-  await expect(asked(page)).toHaveText(['Why?', 'First tab?', 'Second tab?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why?', 'First tab?', 'Second tab?']);
 });
 
 test('a thread deleted in one tab is not brought back by a late write from another', async ({ page, api }) => {
@@ -145,7 +143,7 @@ test('what cannot be read is passed over, and left as it was', async ({ page }) 
   await page.reload();
   await expect(listButton(page)).toHaveText('Side threads (1)');
   await openFromList(page);
-  await expect(asked(page)).toHaveText(['Why?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why?']);
   const after = await stored(page);
   for (const key of ['thread:broken', 'thread:later', 'transcript:later']) expect(after[key]).toEqual(before[key]);
 });
@@ -159,7 +157,7 @@ test('a failure to save is said in the card, and the thread still works', async 
   const warning = card(page).getByText("Couldn't save this side thread, so it may be gone after a reload.");
   await expect(warning).toHaveCount(1);
   await ask(page, 'And?');
-  await expect(answers(page)).toHaveCount(2);
+  await expect(answers(page)).toHaveCount(3);
   await expect(warning).toHaveCount(1);
   await close(page);
   await expect(listButton(page)).toHaveText('Side threads (1)');
@@ -217,7 +215,7 @@ test('an answer another tab was receiving shows as interrupted when that tab clo
   await expect.poll(() => api.holding).toBe(1);
   await openFromList(page);
   // The words themselves come with the end of the answer, not as they arrive.
-  await expect(asked(page)).toHaveText(['Why?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why?']);
   await other.close();
   await expect(card(page).getByRole('alert')).toContainText('interrupted');
   await expect(answer(page)).toHaveText('Half ');

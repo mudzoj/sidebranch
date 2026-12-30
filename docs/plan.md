@@ -14,7 +14,10 @@ be intuitive enough to promote on LinkedIn and pitch as a real Claude feature.
 |---|---|---|
 | Answers | Only in the card, using the user's own Anthropic API key, so a key is required. A second way (a new Claude chat with the draft typed in, no key) was built and then removed on 2026-12-29: the user wants answers only in the card. | The card delivers "come right back". |
 | Claude login | Never automate it, or use its session or credentials. | Anthropic's terms bar automated access except through an API key or with permission. |
-| Context | Send the text of the whole current chat, as far as it has been seen, plus the highlight. | Answers can use the full conversation. |
+| Context | Send the text of the current chat, as far as it has been seen, the highlight, and the part of the reply around it: the nearest heading, the whole paragraph, list item, code block or table row, and the blocks beside it, about 1,500 characters at most. Frozen when the thread starts. | Answers can use the conversation and know where the passage sits. Frozen text keeps prompt caching working. |
+| Long chats | Send about 60,000 characters of chat at most. A chat that fits goes whole. Otherwise: the message with the passage and the user's message before it (always), the first message, then the nearest ones while they fit, in order, with what is left out marked. The card says how many go, and tells messages left out apart from messages not loaded. Replaces "send the whole chat". | Sending too much costs more and buries the passage. |
+| Automatic explanation | With a key, Ask on a new passage asks "Explain this" at once, at most once per card, and never over a saved thread or typed text. A typed question stops it. So each new Ask costs a request. | No need to type "what is this?". |
+| Highlights | One of six colours per thread, also on its card and in the list, kept with the thread. Dotted underline once read, wavy while unread, solid and stronger while its card is open. | Shows which thread belongs to which passage, without relying on colour alone. |
 | Incomplete chats | Collect messages as the user scrolls. Show what is included ("12 messages, text only") and warn about known gaps, images or files. Never claim "full chat" when unsure. No automatic scrolling. | The page may unload distant messages, and scrolling for the user loses their place. |
 | Placement | A card in the page beside the text, opened by our own Ask button. The button sits right beside Claude's selection toolbar, without covering it. | Inserting into Claude's toolbar would break when it changes. |
 | Main chat | Nothing is sent back to it. | Keeping it clean is the point. |
@@ -131,7 +134,7 @@ Drafts: [store listing and live checklist](store-listing.md), [privacy policy](p
 | claude.ai changes its page | One file for page markers, a visible notice, and a live check before each release |
 | Needing an API key puts people off | The card says how to add one, once. The new-chat route that needed none was built and removed on 2026-12-29. |
 | The terms restrict "harvesting" data and don't mention extensions | Read only the open chat, for the user's own questions. This looks low risk but isn't explicitly permitted. |
-| Long chats cost more with a key | Caching, a cheaper default model and a cost note |
+| Long chats cost more with a key | A limit on how much of the chat is sent, caching, a cheaper default model and a cost note |
 | Subthread or Anthropic ships the same thing | Compete on ease of use |
 
 Reading a chat of about 50,000 tokens costs roughly $0.25 on Opus 5.6, $0.13 on

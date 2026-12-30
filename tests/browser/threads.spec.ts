@@ -1,4 +1,4 @@
-import { addKey, answer, answers, askButton, askCard, askInCard, asked, card, CHAT_URL, expect, openCard, openSettings, questionBox, quote, select, test } from './harness.ts';
+import { addKey, answer, answers, askButton, askCard, askInCard, asked, card, CHAT_URL, expect, openCard, openSettings, questionBox, quote, select, test, highlighted, unreadHighlighted, explained, holdKey, EXPLAINED } from './harness.ts';
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 
@@ -6,10 +6,7 @@ test.beforeEach(async ({ page }) => addKey(page));
 
 const close = (page: Page) => page.keyboard.press('Escape');
 
-/** The highlights on the page, as the text each covers, by name. */
-const highlighted = (page: Page, name = 'sidebranch-thread') =>
-  page.evaluate((name) => [...((CSS as any).highlights.get(name) ?? [])].map((range: Range) => range.toString()), name);
-const bothHighlights = async (page: Page) => [...(await highlighted(page)), ...(await highlighted(page, 'sidebranch-thread-unread'))];
+const bothHighlights = async (page: Page) => [...(await highlighted(page)), ...(await unreadHighlighted(page))];
 
 /** The middle of some text on the page. */
 async function middle(page: Page, selector: string, needle: string) {
@@ -44,10 +41,11 @@ test('a closed thread leaves its passage highlighted, without altering the page'
   expect(await reply()).toBe(before);
 });
 
-test('merely opening a card, with or without a key, makes no thread', async ({ page }) => {
+test('before the key is known, merely opening a card or typing in it makes no thread', async ({ page }) => {
+  await holdKey(page);
+  await page.reload();
   await openCard(page);
   await close(page);
-  await addKey(page);
   await openCard(page);
   await questionBox(page).fill('Why?');
   await close(page);
@@ -80,7 +78,7 @@ test('clicking the highlight reopens the thread, with what was typed', async ({ 
   await close(page);
   await clickPassage(page);
   await expect(quote(page)).toHaveText('slowly in the morning');
-  await expect(asked(page)).toHaveText(['Why the morning?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why the morning?']);
   await expect(answer(page)).toContainText('before the heat');
   await expect(questionBox(page)).toHaveValue('half typed');
   await expect(questionBox(page)).toBeFocused();
@@ -115,23 +113,27 @@ test('asking about the same passage again reopens its thread', async ({ page }) 
   await threadThenClose(page);
   await select(page, '#water', 'slowly in the morning');
   await askButton(page).click();
-  await expect(asked(page)).toHaveText(['Why the morning?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why the morning?']);
 });
 
 test('a chat can have several threads, one open at a time', async ({ page, api }) => {
   await threadThenClose(page);
   await select(page, '#outro');
   await askButton(page).click();
-  await expect(asked(page)).toHaveCount(0);
+  // A thread of its own.
+  await explained(page);
+  await expect(asked(page)).toHaveText(['Explain this']);
   api.reply({ steps: [{ text: 'When ripe.' }] });
   await questionBox(page).fill('Why firm?');
   await questionBox(page).press('Enter');
-  await expect(answers(page)).toHaveText(['When ripe.']);
+  await expect(answers(page)).toHaveText([EXPLAINED, 'When ripe.']);
   // Each thread sends its own conversation.
-  expect(api.asked()[1]!.body.messages).toHaveLength(1);
+  const sent = api.asked()[3]!.body;
+  expect(sent.messages).toHaveLength(3);
+  expect(JSON.stringify(sent)).not.toContain('Why the morning?');
   await clickPassage(page);
   await expect(card(page)).toHaveCount(1);
-  await expect(asked(page)).toHaveText(['Why the morning?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why the morning?']);
   await close(page);
   expect((await highlighted(page)).sort()).toEqual(['Pick fruit while it is still firm.', 'slowly in the morning']);
 });
@@ -143,12 +145,12 @@ test('closing lets the answer finish, and marks it as unread until opened', asyn
   await close(page);
   await expect.poll(() => api.holding).toBe(1);
   api.release();
-  await expect.poll(() => highlighted(page, 'sidebranch-thread-unread')).toEqual(['slowly in the morning']);
+  await expect.poll(() => unreadHighlighted(page)).toEqual(['slowly in the morning']);
   expect(api.aborted).toBe(0);
   await clickPassage(page);
   await expect(answer(page)).toHaveText('Half and half.');
   await close(page);
-  expect(await highlighted(page, 'sidebranch-thread-unread')).toEqual([]);
+  expect(await unreadHighlighted(page)).toEqual([]);
   expect(await highlighted(page)).toEqual(['slowly in the morning']);
 });
 
@@ -204,10 +206,13 @@ test('without a key, a thread can still be read', async ({ page }) => {
 });
 
 test('a passage the page redraws before the first question is still highlighted', async ({ page }) => {
+  const release = await holdKey(page);
+  await page.reload();
   await openCard(page);
   await questionBox(page).fill('Why?');
   // The same words in new text nodes, as a streaming reply's redraw leaves them.
   await page.locator('#water').evaluate((p) => (p.textContent = `${p.textContent}`));
+  await release();
   await questionBox(page).press('Enter');
   await expect(answer(page)).toContainText('before the heat');
   await close(page);
@@ -215,6 +220,8 @@ test('a passage the page redraws before the first question is still highlighted'
 });
 
 test('Enter just as the page moves to another chat asks nothing and keeps no thread', async ({ page, api }) => {
+  const release = await holdKey(page);
+  await page.reload();
   await openCard(page);
   await questionBox(page).fill('Why?');
   // Before anything of ours has had a chance to notice the new address.
@@ -223,6 +230,7 @@ test('Enter just as the page moves to another chat asks nothing and keeps no thr
     const box = document.querySelector('sidebranch-root')!.shadowRoot!.querySelector('textarea')!;
     box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
   });
+  await release();
   await expect(card(page)).toHaveCount(0);
   await page.waitForTimeout(500);
   expect(api.asked()).toHaveLength(0);
@@ -269,13 +277,14 @@ test('a reply replaced whole under a shown Ask still gets its highlight, and no 
     await askButton(page).click();
   };
   await offer();
+  await explained(page);
   await questionBox(page).fill('Why the morning?');
   await questionBox(page).press('Enter');
   await expect(answer(page)).toContainText('before the heat');
   await close(page);
   await expect.poll(() => highlighted(page)).toEqual(['slowly in the morning']);
   await offer();
-  await expect(asked(page)).toHaveText(['Why the morning?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why the morning?']);
 });
 
 test('where two passages cannot be told apart, one does not open the thread of the other', async ({ page }) => {
@@ -295,6 +304,6 @@ test('where two passages cannot be told apart, one does not open the thread of t
   await close(page);
   await select(page, '#twin', 'slowly in the morning');
   await askButton(page).click();
-  await expect(card(page)).toBeVisible();
-  await expect(asked(page)).toHaveCount(0);
+  // A thread of its own, not the other passage's.
+  await expect(asked(page)).toHaveText(['Explain this']);
 });

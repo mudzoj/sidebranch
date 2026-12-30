@@ -89,3 +89,14 @@ test('every line of the passage is quoted, blank ones too', () => {
   const [, ask] = buildRequest('claude-sonnet-5-6', { ...asked, passage: 'one\n\ntwo' }).messages[0]!.content as any[];
   assert.ok(ask.text.includes('\n\n> one\n>\n> two\n\n'), ask.text);
 });
+
+test('the model is told to explain plainly and confidently, and to say what is unknown only once', () => {
+  const system = buildRequest('claude-sonnet-5-6', asked).system as string;
+  assert.match(system, /plain, direct explanation of what the passage means here/);
+  assert.match(system, /general knowledge/);
+  assert.match(system, /confident about what is known/);
+  assert.match(system, /once, briefly, and only if it matters/);
+  assert.match(system, /Do not guess facts about the user's own projects/);
+  assert.match(system, /a few sentences/);
+  assert.match(system, /"Explain this", use the language of the chat/);
+});

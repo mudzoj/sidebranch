@@ -1,9 +1,11 @@
-import { addKey, askButton, card, CHAT_URL, collect, contextLine, expect, select, test } from './harness.ts';
+import { addKey, askButton, card, CHAT_URL, collect, contextLine, expect, select, test, holdKey } from './harness.ts';
 import type { Page } from '@playwright/test';
 
 async function openLong(page: Page, total: number) {
   // Only a card with a key says what will be sent.
   await addKey(page);
+  // Not yet known to the page, so that the card shows what would be sent without sending it.
+  await holdKey(page);
   await page.goto(`${CHAT_URL}?long=${total}`);
   await select(page, `#long-${total}`);
   await askButton(page).click();
@@ -33,6 +35,7 @@ test('counts the messages scrolled past, updating the open card', async ({ page 
 
 test('remembers messages scrolled past before the card was opened', async ({ page }) => {
   await addKey(page);
+  await holdKey(page);
   await page.goto(`${CHAT_URL}?long=40`);
   await scrollThrough(page, 40);
   await select(page, '#long-40');
@@ -134,6 +137,8 @@ test('reads nothing outside a chat', async ({ page }) => {
 
 test('opening the card reads whatever is on screen, however it got there', async ({ page }) => {
   await addKey(page);
+  await holdKey(page);
+  await page.reload();
   await page.waitForTimeout(300);
   // The new chat's messages are in place before its address is.
   await page.evaluate(() => {

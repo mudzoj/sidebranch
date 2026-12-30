@@ -20,10 +20,12 @@ login or session.
 
 ## What is sent, and to whom
 
-Nothing is sent until you have added an Anthropic API key. **When you ask in
-the card:** your question, the
-highlighted text, the chat's text and that thread's earlier questions and
-answers are sent to Anthropic's API over an encrypted connection. Your key is
+Nothing is sent until you have added an Anthropic API key. **When you click Ask
+on text you haven't asked about before,** an explanation of it is requested at
+once. **Then, and when you send a question in the card,** these are sent to
+Anthropic's API over an encrypted connection: the highlighted text, the part of
+the reply around it, the chat's text (only part of a long chat), your question
+and that thread's earlier questions and answers. Your key is
 sent with them to identify your account, and once when you save it, to check
 that it works.
 
@@ -34,8 +36,8 @@ Nothing is sent to anyone else.
 
 - **Your API key and choice of model**, until you remove or change them.
 - **Your side threads**: the highlighted text, your questions, the answers,
-  anything typed but not sent, and a copy of the chat's text from when the
-  thread started. They are kept until you delete them.
+  anything typed but not sent, and a copy of the chat's text that is sent for
+  it, from when the thread started. They are kept until you delete them.
 
 These are kept in the extension's own storage, which websites can't read. They
 aren't synced. **They aren't encrypted by Sidebranch**, so someone with access

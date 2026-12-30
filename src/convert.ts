@@ -1,6 +1,7 @@
 // Turns a message as it is shown into text a model can read. The page is
 // untrusted: its text is only ever read, and only as text.
 import { DISPLAY_MATHS, LANGUAGE_CLASS, MATHS, MATHS_SOURCE, NOT_CONTENT } from './page-markers.ts';
+import type { Section } from './section.ts';
 
 const BLOCKS = new Set(
   'ADDRESS ARTICLE ASIDE DD DETAILS DIV DL DT FIGCAPTION FIGURE FOOTER H1 H2 H3 H4 H5 H6 HEADER HR LI MAIN NAV OL P PRE SECTION SUMMARY TABLE UL BLOCKQUOTE'.split(
@@ -168,4 +169,89 @@ function blocks(element: Element): string[] {
 
 export function messageText(message: Element): string {
   return blocks(message).join('\n\n');
+}
+
+/** What a passage is given as part of: a whole paragraph, list item, code block, table row or heading. */
+const UNIT = 'p, li, pre, tr, h1, h2, h3, h4, h5, h6';
+const HEADING = 'h1, h2, h3, h4, h5, h6';
+
+function unitOf(node: Node, reply: Element): Element {
+  const element = node instanceof Element ? node : node.parentElement!;
+  // An item or a row is given whole, not only the paragraph in it.
+  let unit = element.closest('li, tr') ?? element.closest(UNIT);
+  if (!unit || !reply.contains(unit)) {
+    unit = element;
+    while (unit !== reply && !BLOCKS.has(unit.tagName)) unit = unit.parentElement!;
+  }
+  return unit;
+}
+
+/** A unit as text. A table row of a passage is given the headings of its columns. */
+function unitText(unit: Element, headed = false): string {
+  if (skipped(unit)) return '';
+  if (unit.tagName === 'LI') {
+    const list = unit.parentElement;
+    const number = list instanceof HTMLOListElement ? list.start + [...list.children].indexOf(unit) : null;
+    const marker = number === null ? '- ' : `${number}. `;
+    const text = blocks(unit).join('\n');
+    return text && marker + indent(text, ' '.repeat(marker.length)).slice(marker.length);
+  }
+  if (unit instanceof HTMLTableRowElement) {
+    const line = (row: HTMLTableRowElement) =>
+      `| ${[...row.cells].map((cell) => blocks(cell).join(' ').replace(/\n/g, ' ').replace(/\|/g, '\\|')).join(' | ')} |`;
+    const head = unit.closest('table')!.rows[0]!;
+    if (!headed || head === unit) return line(unit);
+    return [line(head), `|${' --- |'.repeat(head.cells.length)}`, line(unit)].join('\n');
+  }
+  return block(unit).join('\n\n');
+}
+
+/** The nearest unit after `from`, or before it, that has something in it. */
+function beside(from: Element, reply: Element, way: 'previousElementSibling' | 'nextElementSibling'): Element | null {
+  for (let at = from; at !== reply; at = at.parentElement!) {
+    for (let sibling = at[way]; sibling; sibling = sibling[way]) {
+      // Into a list or table, as far as its nearest item or row.
+      const inside = sibling.matches(UNIT) ? [] : [...sibling.querySelectorAll(UNIT)];
+      const nearest = (way === 'nextElementSibling' ? inside[0] : inside.at(-1)) ?? sibling;
+      if (!skipped(sibling) && unitText(nearest)) return nearest;
+    }
+  }
+  return null;
+}
+
+/** The part of `reply` around the passage that `range` covers. */
+export function sectionOf(reply: Element, range: Range): Section {
+  const first = unitOf(range.startContainer, reply);
+  const end = unitOf(range.endContainer, reply);
+  const units = [first];
+  let last = first;
+  while (!last.contains(end)) {
+    const next = beside(last, reply, 'nextElementSibling');
+    if (!next) break;
+    units.push((last = next));
+  }
+  const heading = [...reply.querySelectorAll(HEADING)]
+    .filter((h) => !first.contains(h) && h.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING && !skipped(h))
+    .at(-1);
+  const previous = beside(first, reply, 'previousElementSibling');
+  const next = beside(last, reply, 'nextElementSibling');
+  const own = units.map((unit) => unitText(unit, true)).join('\n\n');
+
+  const lead = document.createRange();
+  lead.setStart(first, 0);
+  lead.setEnd(range.startContainer, range.startOffset);
+  const preceding = lead.toString();
+  const squeeze = (text: string) => text.replace(/\s+/g, ' ');
+  const plain = (text: string) => squeeze(text).toLowerCase();
+  const repeats = plain(first.textContent!).split(plain(range.toString())).length > 2;
+  const follows = squeeze(preceding).trimStart().slice(-60);
+  return {
+    heading: heading ? unitText(heading) : '',
+    before: previous && previous !== heading ? unitText(previous) : '',
+    own,
+    after: next ? unitText(next) : '',
+    // The text sent differs a little from the page's, so this is only about right.
+    at: Math.round((preceding.length / (first.textContent!.length || 1)) * unitText(first, true).length),
+    follows: repeats && follows ? follows : null,
+  };
 }

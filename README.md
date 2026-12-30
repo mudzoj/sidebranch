@@ -5,9 +5,11 @@ Unofficial: not made or endorsed by Anthropic. Desktop Chrome only.
 
 ## Using it
 
-Highlight part of a reply, click **Ask** and type your question.
+Highlight part of a reply and click **Ask**. An explanation appears beside the
+text at once, and you can ask follow-ups or your own question. Each new Ask is a
+request billed to your key.
 
-The answer appears beside the text, and you can ask follow-ups.
+Each thread has its own colour, on its highlight, its card and in the list.
 
 You need your own Anthropic API key. The first card offers to add it, or click
 the Sidebranch icon in Chrome's toolbar. Use a separate key with a spending

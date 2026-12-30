@@ -1,5 +1,5 @@
 import { createThreadView } from './answer-view.ts';
-import { isRunning, type Thread } from './thread.ts';
+import { givesWay, isRunning, type Thread } from './thread.ts';
 
 export function createCard(passage: string): {
   element: HTMLElement;
@@ -30,7 +30,11 @@ export function createCard(passage: string): {
 
   const header = document.createElement('header');
   const title = document.createElement('span');
-  title.textContent = 'Sidebranch (unofficial)';
+  // The colour of this thread's highlight, once there is a thread.
+  const swatch = document.createElement('span');
+  swatch.className = 'swatch';
+  swatch.hidden = true;
+  title.append(swatch, 'Sidebranch (unofficial)');
   const close = document.createElement('button');
   close.type = 'button';
   close.textContent = 'Close';
@@ -84,11 +88,14 @@ export function createCard(passage: string): {
   };
   const show = (thread: Thread) => {
     element.classList.add('answered');
+    element.dataset.colour = String(thread.colour);
+    swatch.hidden = false;
     // Sizing starts afresh with each answer.
     element.dataset.turn = thread.turns.at(-1)!.id;
     question.placeholder = 'Ask a follow-up...';
     // Sending waits for the answer on its way. Disabled outright, the button would drop focus.
-    ask.setAttribute('aria-disabled', String(isRunning(thread.turns.at(-1))));
+    const last = thread.turns.at(-1);
+    ask.setAttribute('aria-disabled', String(isRunning(last) && !givesWay(last)));
     const held = focused();
     view.show(thread);
     unsaved(thread.unsaved === true);

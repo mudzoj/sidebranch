@@ -4,7 +4,7 @@
 // only a question that starts a thread makes one.
 import type { Save } from './messages.ts';
 import { closed } from './settings.ts';
-import { interrupted, parseRecord, parseThread, putTurn, recordsOf, THREAD, TRANSCRIPT } from './stored.ts';
+import { interrupted, parseRecord, parseThread, putTurn, recordsOf, THREAD, TRANSCRIPT, withColours } from './stored.ts';
 import type { Thread, Turn } from './thread.ts';
 
 /** The turns whose answers are arriving now, by id. */
@@ -28,12 +28,20 @@ const threadKeys = (stored: Record<string, unknown>) => Object.keys(stored).filt
 export const loadThreads = (chat: string): Promise<Thread[]> =>
   inTurn(async () => {
     const stored = await all();
-    return threadKeys(stored).flatMap((key) => {
+    const saved = threadKeys(stored).flatMap((key) => {
       const id = key.slice(THREAD.length);
       const thread = parseThread(id, stored[key], stored[TRANSCRIPT + id]);
-      if (thread?.chat !== chat) return [];
+      return thread?.chat === chat ? [thread] : [];
+    });
+    const threads = withColours(saved);
+    // A colour just given is written down, so that it stays that thread's.
+    const given = threads.filter((_, i) => saved[i]!.colour === undefined);
+    const records = given.map(({ id, colour }) => [THREAD + id, { ...parseRecord(stored[THREAD + id])!, colour }]);
+    // Should that fail, the threads can still be shown.
+    if (records.length) await chrome.storage.local.set(Object.fromEntries(records)).catch(() => {});
+    return threads.map((thread) => {
       const turns = interrupted(thread.turns, (turn) => live.has(turn));
-      return [{ ...thread, turns: turns.map((turn) => (live.has(turn.id) ? { ...turn, elsewhere: true } : turn)) }];
+      return { ...thread, turns: turns.map((turn) => (live.has(turn.id) ? { ...turn, elsewhere: true } : turn)) };
     });
   });
 

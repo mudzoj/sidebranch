@@ -30,8 +30,8 @@
 
 > Ask about any part of a Claude reply without derailing your chat.
 >
-> Highlight some text, click Ask, and type your question. Your main chat stays
-> exactly as it was.
+> Highlight some text and click Ask: an explanation starts at once, and you can
+> type your own questions. Your main chat stays exactly as it was.
 >
 > YOU NEED AN ANTHROPIC API KEY
 > • Add your own key once. API use is billed to it by Anthropic.
@@ -39,19 +39,22 @@
 > HOW IT WORKS
 > • Answers appear in a small card beside the text.
 > • Ask follow-ups in the same card.
-> • Text you've asked about stays highlighted. Click it to reopen the thread.
+> • Text you've asked about stays highlighted, a colour for each thread. Click
+> it to reopen the thread.
 > • Threads are still there after a reload.
 >
 > YOUR DATA
 > • Sidebranch has no server, no account and no tracking.
-> • When you ask, your question, the highlighted text and the chat's text go to
+> • When you click Ask or send a question, the highlighted text, the text around
+> it, your question and the chat's text (only part of a long chat) go to
 > Anthropic's API, with your key.
 > • Your key and threads are stored in your browser, unencrypted. Delete them at
 > any time.
 >
 > GOOD TO KNOW
 > • Text only: images and uploaded files aren't included.
-> • Only messages that have loaded are included, and the card says how many.
+> • Only messages that have loaded are included, and only part of a long chat.
+> The card says how many.
 > • For desktop Chrome.
 >
 > Unofficial. Not made, endorsed or supported by Anthropic. Claude is a
@@ -66,7 +69,7 @@ claude.ai reply, using that chat as context.
 |---|---|
 | `storage` | Keeps the user's API key, choice of model and side threads in their browser. |
 | `unlimitedStorage` | Each thread keeps a copy of the chat's text, so long chats could exceed the 10 MB limit and new threads would fail to save. |
-| `https://api.anthropic.com/*` | Sends the user's question to Anthropic's API with their own key, when they ask in the card. |
+| `https://api.anthropic.com/*` | Sends the highlighted text, chat text and questions to Anthropic's API with the user's own key, when they click Ask or send a question. |
 | Content script on `https://claude.ai/*` | Shows the Ask button and card, and reads the highlighted text and open chat. |
 
 **Remote code:** none. All code is in the package.
@@ -91,7 +94,7 @@ Without a key:
 
 With a separate, low-limit key:
 
-2. Save the key in settings, then ask in the card. An answer appears.
+2. Save the key in settings, then highlight and click Ask. An explanation appears.
 3. Ask a follow-up, close the card, and click the highlight. The thread reopens.
 4. Reload the page. The highlight and thread are still there.
 5. Reload during an answer. What had arrived is kept, with Retry.

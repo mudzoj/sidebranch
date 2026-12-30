@@ -1,12 +1,10 @@
-import { addKey, answer, askButton, askInCard, asked, card, expect, questionBox, select, test } from './harness.ts';
+import { addKey, answer, askButton, askInCard, asked, card, expect, questionBox, select, test, highlighted, unreadHighlighted } from './harness.ts';
 import type { Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => addKey(page));
 
 const close = (page: Page) => page.keyboard.press('Escape');
 const listButton = (page: Page) => page.getByRole('button', { name: /^Side threads \(\d+\)$/ });
-const highlighted = (page: Page, name = 'sidebranch-thread') =>
-  page.evaluate((name) => [...((CSS as any).highlights.get(name) ?? [])].map((range: Range) => range.toString()), name);
 
 /** Opens the only thread from the list. */
 async function openFromList(page: Page) {
@@ -23,18 +21,18 @@ test('a thread and its highlight are there again after a reload', async ({ page,
   await expect(listButton(page)).toHaveText('Side threads (1)');
   await expect.poll(() => highlighted(page)).toEqual(['slowly in the morning']);
   await openFromList(page);
-  await expect(asked(page)).toHaveText(['Why the morning?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why the morning?']);
   await expect(answer(page)).toHaveText('Morning water soaks in before the heat.');
   // A follow-up sends the same chat and what went before, as if there had been no reload.
   await questionBox(page).fill('How often?');
   await questionBox(page).press('Enter');
-  await expect(card(page).getByRole('group', { name: 'Answer' })).toHaveCount(2);
-  const [first, second] = api.asked().map((request) => request.body);
+  await expect(card(page).getByRole('group', { name: 'Answer' })).toHaveCount(3);
+  const [, first, second] = api.asked().map((request) => request.body);
   expect(second.messages[0].content[0]).toEqual(first.messages[0].content[0]);
-  expect(second.messages).toHaveLength(3);
+  expect(second.messages).toHaveLength(5);
   await page.reload();
   await openFromList(page);
-  await expect(asked(page)).toHaveText(['Why the morning?', 'How often?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why the morning?', 'How often?']);
 });
 
 const stored = (page: Page) =>
@@ -53,13 +51,13 @@ test('an answer interrupted by a reload keeps what had arrived, with Retry, and 
   await expect(card(page).getByRole('alert')).toHaveText('This answer was interrupted. Retry to ask again. The answer above is incomplete.');
   await expect(card(page)).not.toContainText('Thinking');
   await page.waitForTimeout(600);
-  expect(api.asked()).toHaveLength(1);
+  expect(api.asked()).toHaveLength(2);
 
   await card(page).getByRole('button', { name: 'Retry' }).click();
   await expect(answer(page)).toHaveText('Morning water soaks in before the heat.');
   await page.reload();
   await openFromList(page);
-  await expect(asked(page)).toHaveText(['Why the morning?']);
+  await expect(asked(page)).toHaveText(['Explain this', 'Why the morning?']);
 });
 
 test('an answer the user stopped stays stopped, not interrupted', async ({ page, api }) => {
@@ -67,7 +65,7 @@ test('an answer the user stopped stays stopped, not interrupted', async ({ page,
   await askInCard(page);
   await expect(answer(page)).toHaveText('Half ');
   await card(page).getByRole('button', { name: 'Stop' }).click();
-  await expect.poll(async () => (await record(page))?.turns[0].state).toBe('stopped');
+  await expect.poll(async () => (await record(page))?.turns[1].state).toBe('stopped');
   await page.reload();
   await openFromList(page);
   await expect(card(page).getByText('Stopped', { exact: true })).toBeVisible();
@@ -93,12 +91,12 @@ test('an unread mark comes back, and goes once read', async ({ page, api }) => {
   api.release();
   await expect.poll(async () => (await record(page))?.unread).toBe(true);
   await page.reload();
-  await expect.poll(() => highlighted(page, 'sidebranch-thread-unread')).toEqual(['slowly in the morning']);
+  await expect.poll(() => unreadHighlighted(page)).toEqual(['slowly in the morning']);
   await openFromList(page);
   await close(page);
   await page.reload();
   await expect.poll(() => highlighted(page)).toEqual(['slowly in the morning']);
-  expect(await highlighted(page, 'sidebranch-thread-unread')).toEqual([]);
+  expect(await unreadHighlighted(page)).toEqual([]);
 });
 
 test('a deleted thread is gone for good once the list closes', async ({ page }) => {

@@ -1,9 +1,11 @@
 // Marks passages with the CSS Custom Highlight API, which leaves the page's own
 // elements alone. How they look is in static/page.css.
 import { findAnchor, stillAt, type Found } from './anchor.ts';
+import { COLOURS } from './colours.ts';
 import type { Thread } from './thread.ts';
 
-const NAMES = { read: 'sidebranch-thread', unread: 'sidebranch-thread-unread' };
+/** Each colour in each of these ways is a highlight of its own. Later ones are drawn over earlier. */
+const KINDS = ['thread', 'unread', 'open'] as const;
 
 export function createHighlights() {
   /** Where each thread's passage was last found. */
@@ -12,7 +14,7 @@ export function createHighlights() {
 
   return {
     /** Highlights these threads' passages and no others. Looks again only for the ones that moved. */
-    paint(threads: Thread[]): void {
+    paint(threads: Thread[], open: Thread | null): void {
       shown = threads;
       for (const thread of [...found.keys()]) if (!threads.includes(thread)) found.delete(thread);
       for (const thread of threads) {
@@ -22,12 +24,16 @@ export function createHighlights() {
         if (now) found.set(thread, now);
         else found.delete(thread);
       }
-      for (const [kind, name] of Object.entries(NAMES)) {
-        const ranges = threads
-          .filter((thread) => thread.unread === (kind === 'unread'))
-          .flatMap((thread) => found.get(thread)?.range ?? []);
-        if (ranges.length) CSS.highlights.set(name, new Highlight(...ranges));
-        else CSS.highlights.delete(name);
+      const kindOf = (thread: Thread) => (thread === open ? 'open' : thread.unread ? 'unread' : 'thread');
+      for (const [priority, kind] of KINDS.entries()) {
+        for (let colour = 0; colour < COLOURS; colour++) {
+          const name = `sidebranch-${kind}-${colour}`;
+          const ranges = threads
+            .filter((thread) => thread.colour === colour && kindOf(thread) === kind)
+            .flatMap((thread) => found.get(thread)?.range ?? []);
+          if (ranges.length) CSS.highlights.set(name, Object.assign(new Highlight(...ranges), { priority }));
+          else CSS.highlights.delete(name);
+        }
       }
     },
     where: (thread: Thread) => found.get(thread) ?? null,

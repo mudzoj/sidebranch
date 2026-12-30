@@ -3,9 +3,9 @@ import { buildSync } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Transcript } from '../../src/transcript.ts';
-import { KEY, startFakeApi, type FakeApi } from './fake-api.ts';
+import { EXPLAINED, KEY, startFakeApi, type FakeApi } from './fake-api.ts';
 
-export { KEY };
+export { EXPLAINED, KEY };
 
 const extension = fileURLToPath(new URL('../../dist', import.meta.url));
 const chat = readFileSync(new URL('../fixtures/chat.html', import.meta.url), 'utf8');
@@ -186,12 +186,51 @@ export const answer = (page: Page) => answers(page).last();
 export const asked = (page: Page) => card(page).locator('.asked');
 export const conversation = (page: Page) => card(page).getByRole('region', { name: 'Conversation' });
 
-/** Opens the card and asks it `question`. */
+/** Waits for the automatic explanation of a newly opened card to have arrived whole. */
+export async function explained(page: Page) {
+  await expect(answers(page)).toHaveText([EXPLAINED]);
+  await expect(card(page).getByRole('button', { name: 'Copy answer' })).toBeVisible();
+}
+
+/** Opens the card and, once it has explained the passage, asks it `question`. */
 export async function askInCard(page: Page, question = 'Why?') {
   await openCard(page);
+  await explained(page);
   await questionBox(page).fill(question);
   await questionBox(page).press('Enter');
 }
+
+/**
+ * Keeps the service worker from reading the key until the returned function is
+ * called, so that pages loaded meanwhile don't know whether there is one.
+ */
+export async function holdKey(page: Page) {
+  const worker = page.context().serviceWorkers()[0] ?? (await page.context().waitForEvent('serviceworker'));
+  await worker.evaluate(() => {
+    const read = chrome.storage.local.get.bind(chrome.storage.local) as (keys: unknown) => Promise<unknown>;
+    const held: (() => void)[] = [];
+    let holding = true;
+    (self as any).release = () => ((holding = false), held.splice(0).forEach((go) => go()));
+    (chrome.storage.local as any).get = async (keys: unknown) => {
+      if (holding && keys === 'apiKey') await new Promise<void>((go) => held.push(go));
+      return read(keys);
+    };
+  });
+  return () => worker.evaluate(() => (self as any).release());
+}
+
+/** What each of Sidebranch's highlights covers, by the highlight's name. */
+export const marks = (page: Page) =>
+  page.evaluate(() =>
+    Object.fromEntries(
+      [...(CSS as any).highlights].map(([name, ranges]: [string, Set<Range>]) => [name, [...ranges].map(String)]),
+    ) as Record<string, string[]>,
+  );
+/** The passages highlighted as read, the open card's included, and those as unread. */
+export const highlighted = async (page: Page) =>
+  Object.entries(await marks(page)).flatMap(([name, texts]) => (/^sidebranch-(thread|open)-/.test(name) ? texts : []));
+export const unreadHighlighted = async (page: Page) =>
+  Object.entries(await marks(page)).flatMap(([name, texts]) => (name.startsWith('sidebranch-unread-') ? texts : []));
 
 /** Runs `code` in the content script's own world, where extension calls work. */
 export async function inContentScript(page: Page) {

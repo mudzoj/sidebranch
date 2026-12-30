@@ -26,6 +26,8 @@ export interface Turn {
   state: 'waiting' | 'answering' | 'done' | 'stopped' | 'failed';
   /** Set when `state` is failed. */
   problem: Problem | null;
+  /** Asked by Sidebranch when the card opened, not typed. Not itself saved. */
+  automatic?: boolean;
   /** Its answer is arriving for another tab, so this one can't stop it. */
   elsewhere?: boolean;
 }
@@ -41,6 +43,8 @@ export interface Thread {
   transcript: string | null;
   /** What to tell the user that is. */
   context: string;
+  /** Which of the colours marks it, so that its highlight can be told from the others. */
+  colour: number;
   turns: Turn[];
   /** Typed but not yet asked. */
   unsent: string;
@@ -53,6 +57,12 @@ export interface Thread {
   /** The last attempt to save it failed. */
   unsaved?: boolean;
 }
+
+/** What is asked about a passage before the user has typed anything. */
+export const EXPLAIN = 'Explain this';
+
+/** Whether this is an automatic explanation still arriving, which a typed question may cut short. */
+export const givesWay = (turn: Turn | undefined) => isRunning(turn) && turn!.automatic === true && !turn!.elsewhere;
 
 /** A question and answer as sent back to the model. */
 export interface Past {
