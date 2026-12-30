@@ -160,3 +160,39 @@ for (const [width, height] of [
     }).toPass();
   });
 }
+
+const worker = (page: Page) => page.context().serviceWorkers()[0]!;
+const failStorage = (page: Page) =>
+  worker(page).evaluate(() => {
+    chrome.storage.local.remove = () => Promise.reject(new Error('no'));
+  });
+
+test('a thread that cannot be deleted comes back, and it says so', async ({ page }) => {
+  await thread(page, '#water', 'Morning?');
+  await thread(page, '#outro', 'Firm?');
+  await failStorage(page);
+  await listButton(page).click();
+  await remove(page, 'Morning?').click();
+  await remove(page, 'Firm?').click();
+  await page.keyboard.press('Escape');
+  const notice = page.getByRole('status').filter({ hasText: "Couldn't delete that side thread. Try again." });
+  await expect(notice).toHaveCount(1);
+  await expect(listButton(page)).toHaveText('Side threads (2)');
+  await expect.poll(async () => (await highlighted(page)).length).toBe(2);
+  await notice.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await expect(listButton(page)).toHaveText('Side threads (2)');
+});
+
+test('a delete tried after Sidebranch is reloaded says to reload the page', async ({ page }) => {
+  await thread(page, '#water', 'Morning?');
+  await listButton(page).click();
+  await remove(page, 'Morning?').click();
+  await worker(page).evaluate(() => chrome.runtime.reload()).catch(() => {});
+  await page.waitForTimeout(1000);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('status').filter({ hasText: 'Sidebranch was updated. Reload this page to continue.' })).toBeVisible();
+  await expect(listButton(page)).toHaveText('Side threads (1)');
+  await expect.poll(() => highlighted(page)).toEqual(['Water them slowly in the morning so the roots drink before the heat.']);
+});

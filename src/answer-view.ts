@@ -55,6 +55,8 @@ export function createThreadView(): {
   retry: HTMLButtonElement;
   settings: HTMLButtonElement;
   show: (thread: Thread) => void;
+  /** Without a key, asking again could only fail. */
+  keyless: (none: boolean) => void;
 } {
   const element = make('div', 'answering');
   element.hidden = true;
@@ -85,6 +87,8 @@ export function createThreadView(): {
 
   let views: ReturnType<typeof createTurnView>[] = [];
   let thread: Thread | null = null;
+  let noKey = false;
+  const offerRetry = () => (retry.hidden = noKey || !thread?.turns.at(-1)?.problem?.retry);
   /** The text waiting to be drawn, and the timer that will draw it. */
   let pending: ReturnType<typeof setTimeout> | undefined;
 
@@ -115,6 +119,10 @@ export function createThreadView(): {
     stop,
     retry,
     settings,
+    keyless(none) {
+      noKey = none;
+      offerRetry();
+    },
     show(shown) {
       thread = shown;
       const turn = shown.turns.at(-1)!;
@@ -129,7 +137,7 @@ export function createThreadView(): {
       const partial = turn.state === 'failed' && turn.answer ? ' The answer above is incomplete.' : '';
       write(problem, turn.problem ? `${turn.problem.text}${partial}` : '');
       stop.hidden = !isRunning(turn) || turn.elsewhere === true;
-      retry.hidden = !turn.problem?.retry;
+      offerRetry();
       settings.hidden = !turn.problem?.settings;
     },
   };

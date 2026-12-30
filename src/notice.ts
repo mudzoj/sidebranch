@@ -1,10 +1,10 @@
-export function createNotice(): HTMLElement {
+export function createNotice(text: string): HTMLElement {
   const element = document.createElement('div');
   element.className = 'notice';
   element.setAttribute('role', 'status');
 
   const message = document.createElement('p');
-  message.textContent = "Sidebranch can't recognise replies here. Claude's layout may have changed.";
+  message.textContent = text;
 
   const dismiss = document.createElement('button');
   dismiss.type = 'button';

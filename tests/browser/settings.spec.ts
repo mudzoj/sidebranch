@@ -1,4 +1,4 @@
-import { expect, KEY, keyBox, openSettings, test } from './harness.ts';
+import { addKey, answer, askInCard, expect, KEY, keyBox, openSettings, test } from './harness.ts';
 import type { Page } from '@playwright/test';
 
 test('Save checks the key with Anthropic, says it works, and shows only its end', async ({ page, api }) => {
@@ -102,4 +102,20 @@ test('the way to get a key is right by the box for it, and no new chat is offere
   const box = (await keyBox(settings).boundingBox())!;
   expect(link.y).toBeLessThan(box.y);
   expect(box.y - (link.y + link.height)).toBeLessThan(16);
+});
+
+test('if the side threads cannot all be deleted, it says so and still counts them', async ({ page }) => {
+  await addKey(page);
+  await askInCard(page);
+  await expect(answer(page)).toContainText('before the heat');
+  const settings = await openSettings(page.context());
+  await page.context().serviceWorkers()[0]!.evaluate(() => {
+    chrome.storage.local.remove = () => Promise.reject(new Error('no'));
+  });
+  await settings.getByRole('button', { name: 'Delete all side threads' }).click();
+  await settings.getByRole('button', { name: 'Yes, delete them' }).click();
+  await expect(settings.getByRole('status')).toHaveText("Couldn't delete the side threads. Try again.");
+  await expect(settings.getByText('1 side thread is saved in this browser.')).toBeVisible();
+  await expect(settings.getByText('A key ending in real is saved in this browser.')).toBeVisible();
+  await expect(settings.getByRole('button', { name: 'Delete all side threads' })).toBeVisible();
 });

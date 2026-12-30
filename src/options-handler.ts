@@ -20,7 +20,11 @@ export async function handleOptions(request: OptionsRequest): Promise<OptionsRep
     return { ...(await state()), said: `Now answering with ${name}.` };
   }
   if (request.action === 'deleteThreads') {
-    await deleteAllThreads();
+    try {
+      await deleteAllThreads();
+    } catch {
+      return { ...(await state()), failed: true, said: "Couldn't delete the side threads. Try again." };
+    }
     void announce();
     return { ...(await state()), said: 'Side threads deleted.' };
   }

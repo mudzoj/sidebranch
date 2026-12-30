@@ -78,8 +78,9 @@ export function createCard(passage: string): {
     row.hidden = hasKey === false;
     setup.hidden = hasKey !== false;
     context.hidden = hasKey === false;
+    view.keyless(hasKey === false);
     // The keyboard goes to the box that has turned up, or follows the one that has gone.
-    if (held && element.contains(held) && (added || (row.hidden && row.contains(held)))) focus();
+    if (held && element.contains(held) && (added || held.hidden || (row.hidden && row.contains(held)))) focus();
   };
   const show = (thread: Thread) => {
     element.classList.add('answered');

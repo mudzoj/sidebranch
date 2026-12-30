@@ -98,6 +98,27 @@ test('without a key, a thread can still be read, with how to add one below it', 
   expect((await boxOf(addApiKey(page))).y).toBeGreaterThan((await boxOf(conversation(page))).bottom - 1);
 });
 
+test('Retry is offered only while there is a key to retry with', async ({ page, api }) => {
+  await addKey(page);
+  api.reply({ status: 400, type: 'invalid_request_error' });
+  await askInCard(page);
+  const retry = card(page).getByRole('button', { name: 'Retry' });
+  await retry.focus();
+  await removeKey(page);
+  await expect(addApiKey(page)).toBeFocused();
+  await expect(retry).toBeHidden();
+  // Nor on the card opened afresh.
+  await card(page).getByRole('button', { name: 'Close' }).click();
+  await select(page, '#water', 'slowly in the morning');
+  await askButton(page).click();
+  await expect(card(page).getByRole('alert')).toContainText("Anthropic couldn't take this request.");
+  await expect(retry).toBeHidden();
+
+  await addKey(page);
+  await retry.click();
+  await expect(answer(page)).toContainText('before the heat');
+});
+
 test('the chosen model is the one asked, with no fallback for Haiku', async ({ page, api }) => {
   await addKey(page);
   const settings = await openSettings(page.context());

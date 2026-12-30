@@ -33,7 +33,7 @@ export function noticeIfUnrecognised(selection: Selection, show: (notice: HTMLEl
     if (location.pathname !== chat || !unrecognised()) return;
     if (document.readyState !== 'complete' || document.querySelector(BUSY)) return;
     told.add(chat);
-    shown = { element: createNotice(), chat };
+    shown = { element: createNotice("Sidebranch can't recognise replies here. Claude's layout may have changed."), chat };
     show(shown.element);
   }, LOADING_GRACE_MS);
 }

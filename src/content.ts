@@ -7,6 +7,7 @@ import { createHighlights } from './highlights.ts';
 import { isKeyMessage, type KeyMessage, type SettingsRequest, type ThreadsReply, type ThreadsRequest } from './messages.ts';
 import { CHAT_PATH } from './page-markers.ts';
 import { UPDATED } from './problems.ts';
+import { createNotice } from './notice.ts';
 import { isIntact, readPassage, type Passage } from './passage.ts';
 import { createSideList } from './side-list.ts';
 import { styles } from './styles.ts';
@@ -80,7 +81,7 @@ const side = createSideList({
   },
   discard(thread) {
     threads.stop(thread);
-    void tell({ action: 'delete', ids: [thread.id] });
+    void destroy(thread);
   },
 });
 side.button.addEventListener('click', () => {
@@ -179,6 +180,20 @@ async function tell(request: ThreadsRequest extends infer R ? (R extends unknown
   }
 }
 
+/** Says that a thread is still saved. One notice does, however many are. */
+let undeleted: HTMLElement | null = null;
+
+/** Deletes a thread from storage, or puts it back and says why. */
+async function destroy(thread: Thread) {
+  const reply: { ok?: boolean } | null | undefined = await tell({ action: 'delete', ids: [thread.id] });
+  if (reply?.ok) return;
+  threads.restore(thread);
+  repaint();
+  undeleted?.remove();
+  undeleted = createNotice(reply === null ? UPDATED : "Couldn't delete that side thread. Try again.");
+  showNotice(undeleted);
+}
+
 /** The chat whose saved threads have been asked for. */
 let loadedFor = '';
 
@@ -240,6 +255,11 @@ function dropOtherChats() {
   }
   if (card && card.chat !== location.pathname) closeCard();
   threads.leave(location.pathname);
+  // As with threads, a page with no address of its own is something else next time.
+  for (const key of drafts.keys()) {
+    const [chat] = JSON.parse(key) as [string];
+    if (chat !== location.pathname && !CHAT_PATH.test(chat)) drafts.delete(key);
+  }
   if (painted !== location.pathname) {
     side.close(false);
     repaint();
@@ -263,6 +283,26 @@ function follow() {
   frame = requestAnimationFrame(follow);
 }
 
+/** What was typed in cards with nothing asked yet, by chat and passage. Never saved. */
+const drafts = new Map<string, string>();
+const MOST_DRAFTS = 20;
+const draftKey = ({ chat, anchor }: Card) => JSON.stringify([chat, anchor?.position, anchor?.start, anchor?.text]);
+
+/** Keeps what is in a card that has no thread, making room by forgetting the oldest. */
+function keepDraft(from: Card) {
+  if (!from.question.value.trim()) return;
+  drafts.set(draftKey(from), from.question.value);
+  if (drafts.size > MOST_DRAFTS) drafts.delete(drafts.keys().next().value!);
+}
+
+/** Takes back what was typed about this passage, for a card that now holds it. */
+function takeDraft(into: Card): string {
+  const key = draftKey(into);
+  const text = drafts.get(key) ?? '';
+  drafts.delete(key);
+  return text;
+}
+
 /** Takes the card off the page. Its thread, and any answer on its way, carry on. */
 function putAway() {
   if (!card) return;
@@ -270,7 +310,7 @@ function putAway() {
     noteUnsent(card.thread, card.question.value);
     saveUnsent();
     card.thread.scroll = card.view.log.scrollTop;
-  }
+  } else keepDraft(card);
   card.element.remove();
   card = null;
 }
@@ -404,7 +444,7 @@ function openCard(
     if (unread) markUnread(thread, false);
     opened.question.value = thread.unsent;
     opened.show(thread);
-  }
+  } else opened.question.value = takeDraft(opened);
   collector.refresh();
   repaint();
   describe();
