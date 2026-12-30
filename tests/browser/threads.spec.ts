@@ -44,16 +44,13 @@ test('a closed thread leaves its passage highlighted, without altering the page'
   expect(await reply()).toBe(before);
 });
 
-test('merely opening a card, or asking in a new chat, makes no thread', async ({ page }) => {
+test('merely opening a card, with or without a key, makes no thread', async ({ page }) => {
+  await openCard(page);
+  await close(page);
+  await addKey(page);
   await openCard(page);
   await questionBox(page).fill('Why?');
   await close(page);
-  await openCard(page);
-  await questionBox(page).fill('Why?');
-  const opened = page.context().waitForEvent('page');
-  await card(page).getByRole('button', { name: 'Open in new chat' }).click();
-  await opened;
-  await page.bringToFront();
   await page.waitForTimeout(500);
   expect(await bothHighlights(page)).toEqual([]);
 });

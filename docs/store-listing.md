@@ -12,8 +12,7 @@
    Ask marketing@anthropic.com before submitting. The product name leaves
    "Claude" out either way.
 2. **Automated access.** The same terms restrict it, and don't mention
-   extensions. Mention in the same email that Sidebranch reads the open chat and
-   types a draft that the user sends.
+   extensions. Mention in the same email that Sidebranch reads the open chat.
 3. **Encryption.** Chrome's
    [user data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)
    asks for user data to be encrypted at rest. Sidebranch stores the key and
@@ -34,13 +33,11 @@
 > Highlight some text, click Ask, and type your question. Your main chat stays
 > exactly as it was.
 >
-> TWO WAYS TO ASK
-> • In a new chat: your question, the highlighted text and the conversation so
-> far are typed in for you. Check it and press send. No setup needed.
-> • Right beside the text: add your own Anthropic API key and answers appear in
-> a small card on the page. API use is billed to your key by Anthropic.
+> YOU NEED AN ANTHROPIC API KEY
+> • Add your own key once. API use is billed to it by Anthropic.
 >
-> WITH AN API KEY
+> HOW IT WORKS
+> • Answers appear in a small card beside the text.
 > • Ask follow-ups in the same card.
 > • Text you've asked about stays highlighted. Click it to reopen the thread.
 > • Threads are still there after a reload.
@@ -48,7 +45,7 @@
 > YOUR DATA
 > • Sidebranch has no server, no account and no tracking.
 > • When you ask, your question, the highlighted text and the chat's text go to
-> Claude: to a new chat, or to Anthropic's API if you use a key.
+> Anthropic's API, with your key.
 > • Your key and threads are stored in your browser, unencrypted. Delete them at
 > any time.
 >
@@ -67,7 +64,7 @@ claude.ai reply, using that chat as context.
 
 | Permission | Justification |
 |---|---|
-| `storage` | Keeps the user's API key, choice of model and side threads in their browser, and passes a draft to the new tab it was made for. |
+| `storage` | Keeps the user's API key, choice of model and side threads in their browser. |
 | `unlimitedStorage` | Each thread keeps a copy of the chat's text, so long chats could exceed the 10 MB limit and new threads would fail to save. |
 | `https://api.anthropic.com/*` | Sends the user's question to Anthropic's API with their own key, when they ask in the card. |
 | Content script on `https://claude.ai/*` | Shows the Ask button and card, and reads the highlighted text and open chat. |
@@ -89,8 +86,8 @@ Match these to the names the dashboard shows.
 ## Live check before submitting
 
 Without a key:
-1. Highlight part of a reply, click Ask, type a question and press Enter. A new
-   chat opens with everything filled in. Try a short chat and a long one.
+1. Highlight part of a reply and click Ask. The card offers to add a key, and
+   the button opens settings.
 
 With a separate, low-limit key:
 

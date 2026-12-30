@@ -1,13 +1,12 @@
 import { anchorOf, findAnchor, type Found } from './anchor.ts';
 import { createCard } from './card.ts';
 import { createCollector } from './collector.ts';
-import { buildDraft, chatText } from './draft.ts';
+import { chatText } from './chat-text.ts';
 import { moveAsk, moveCard, moveList, moveSide } from './geometry.ts';
 import { createHighlights } from './highlights.ts';
-import { openNewChat, receiveDraft, UPDATED } from './handover.ts';
 import { isKeyMessage, type KeyMessage, type SettingsRequest, type ThreadsReply, type ThreadsRequest } from './messages.ts';
 import { CHAT_PATH } from './page-markers.ts';
-import { createDraftNotice } from './notice.ts';
+import { UPDATED } from './problems.ts';
 import { isIntact, readPassage, type Passage } from './passage.ts';
 import { createSideList } from './side-list.ts';
 import { styles } from './styles.ts';
@@ -143,8 +142,8 @@ const passageAt = ({ reply, range }: Found, thread: Thread): Passage => ({
 
 function describe() {
   if (!card) return;
-  // With a key, a thread goes on sending the chat it started with.
-  if (card.thread && hasKey) return card.describe(card.thread.context);
+  // A thread goes on sending the chat it started with.
+  if (card.thread) return card.describe(card.thread.context);
   const transcript = collector.transcript();
   card.describe(transcript ? describeContext(transcript) : '');
 }
@@ -300,7 +299,8 @@ async function checkKey() {
     const reply: { hasKey?: boolean } | undefined = await chrome.runtime.sendMessage(request);
     setKey(reply?.hasKey === true);
   } catch {
-    // Reloaded or updated. Opening a new chat will say so.
+    // Reloaded or updated, leaving this script behind.
+    card?.fail(UPDATED);
   }
 }
 
@@ -324,7 +324,7 @@ function startThread(asked: Card): Thread {
   return thread;
 }
 
-/** Enter or Ask: answers here with a key, and in a new chat without. */
+/** Enter or Ask: answers in the card. */
 async function submit() {
   const asked = card;
   if (!asked || !asked.question.value.trim()) return;
@@ -332,7 +332,9 @@ async function submit() {
   // The page may have moved to another chat since the last frame.
   dropOtherChats();
   if (card !== asked) return;
-  if (!hasKey) return send();
+  // A first question stays in the box: there is no thread yet for it to go into.
+  if (!asked.thread && !chrome.runtime?.id) return asked.fail(UPDATED);
+  if (hasKey === false) return;
   const question = asked.question.value;
   if (!question.trim()) return;
   asked.fail('');
@@ -343,27 +345,6 @@ async function submit() {
   noteUnsent(asked.thread, '');
   repaint();
   describe();
-}
-
-let sending = false;
-
-/** Takes the question, passage and chat to a new chat, for the user to send. */
-async function send() {
-  const asked = card;
-  if (!asked || sending || !asked.question.value.trim()) return;
-  sending = true;
-  asked.fail('');
-  collector.refresh();
-  const draft = buildDraft(asked.question.value, asked.text, collector.transcript());
-  const problem = await openNewChat(draft);
-  sending = false;
-  if (card !== asked) return;
-  if (problem) asked.fail(problem);
-  else {
-    // The question has gone with it.
-    asked.question.value = '';
-    closeCard();
-  }
 }
 
 function openSettings() {
@@ -405,6 +386,7 @@ function openCard(
   opened.view.stop.addEventListener('click', () => threads.stop(opened.thread!));
   opened.view.retry.addEventListener('click', () => threads.retry(opened.thread!));
   opened.view.settings.addEventListener('click', openSettings);
+  opened.addKey.addEventListener('click', openSettings);
   opened.keyed(hasKey);
   checking = checkKey();
   opened.ask.addEventListener('click', submit);
@@ -412,8 +394,6 @@ function openCard(
     if (opened.thread) noteUnsent(opened.thread, opened.question.value);
   });
   opened.close.addEventListener('click', closeCard);
-  opened.send.addEventListener('click', send);
-  opened.settings.addEventListener('click', openSettings);
   offered = null;
   ask.remove();
   // Also sends Claude's selection toolbar away.
@@ -431,12 +411,12 @@ function openCard(
   follow();
   // Now that the card has its size.
   if (thread) opened.view.log.scrollTop = unread ? opened.view.log.scrollHeight : thread.scroll;
-  opened.question.focus({ preventScroll: true });
+  opened.focus();
 }
 
 /** Reopens a thread from its highlight or the list. */
 function openThread(thread: Thread, from?: HTMLElement) {
-  if (card?.thread === thread) return card.question.focus({ preventScroll: true });
+  if (card?.thread === thread) return card.focus();
   const found = highlights.where(thread);
   openCard(found && passageAt(found, thread), thread, from);
 }
@@ -586,4 +566,3 @@ void load();
 setInterval(() => {
   if (location.pathname !== loadedFor) void load();
 }, 500);
-void receiveDraft((problem, draft) => showNotice(createDraftNotice(problem, draft)));

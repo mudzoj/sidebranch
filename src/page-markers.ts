@@ -37,14 +37,6 @@ export const IMAGE = 'img, video, canvas';
 export const FILE = '[data-testid="file-thumbnail"]';
 /** Where a picture is only decoration, such as a site's icon beside a link. */
 export const DECORATION = 'a, [aria-hidden="true"]';
-/** The new chat's message box. Assumed to be ProseMirror; not measured. */
-export const COMPOSER = '.ProseMirror[contenteditable="true"]';
-/** What to take for the message box failing that. Not measured. */
-export const COMPOSER_FALLBACK = 'main [contenteditable="true"][role="textbox"]';
-/** The part of the page around the box where its attachments show. Not measured. */
-export const ATTACHMENT_AREA = 'fieldset, form';
-/** What a long paste may be turned into. Not measured. */
-export const ATTACHMENT = `${FILE}, [data-testid*="attachment" i]`;
 /** How a code block names its language. Assumed, as is the label shown above it. */
 export const LANGUAGE_CLASS = /(?:^|\s)language-([\w+#.-]+)/;
 /** What the side threads button must never cover: Claude's controls and message box. */

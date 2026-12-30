@@ -84,3 +84,8 @@ test('the cache is marked at the chat and at the latest question, and the rest i
   assert.deepEqual(marked(second), ['THE CHAT', 'How often?']);
   assert.deepEqual(plain(second)[0], plain(first)[0]);
 });
+
+test('every line of the passage is quoted, blank ones too', () => {
+  const [, ask] = buildRequest('claude-sonnet-5-6', { ...asked, passage: 'one\n\ntwo' }).messages[0]!.content as any[];
+  assert.ok(ask.text.includes('\n\n> one\n>\n> two\n\n'), ask.text);
+});

@@ -12,12 +12,10 @@ be intuitive enough to promote on LinkedIn and pitch as a real Claude feature.
 
 | Topic | Decision | Why |
 |---|---|---|
-| Answers | Two ways: a new Claude chat with the draft already typed in, which the user sends (no key), or an answer in the card using the user's own Anthropic API key. | No-key is free to try and sets us apart from Subthread. The card delivers "come right back". |
+| Answers | Only in the card, using the user's own Anthropic API key, so a key is required. A second way (a new Claude chat with the draft typed in, no key) was built and then removed on 2026-12-29: the user wants answers only in the card. | The card delivers "come right back". |
 | Claude login | Never automate it, or use its session or credentials. | Anthropic's terms bar automated access except through an API key or with permission. |
-| Build order | No-key first, then the API key card. Go public only when both work. | No-key is the smaller useful step. |
 | Context | Send the text of the whole current chat, as far as it has been seen, plus the highlight. | Answers can use the full conversation. |
 | Incomplete chats | Collect messages as the user scrolls. Show what is included ("12 messages, text only") and warn about known gaps, images or files. Never claim "full chat" when unsure. No automatic scrolling. | The page may unload distant messages, and scrolling for the user loses their place. |
-| Draft, no key | Sidebranch types the draft into the new tab's message box itself, not through a link. If that fails, offer a Copy button. Never trim silently. | Chat text stays out of the address and browser history, and long chats work too. |
 | Placement | A card in the page beside the text, opened by our own Ask button. The button sits right beside Claude's selection toolbar, without covering it. | Inserting into Claude's toolbar would break when it changes. |
 | Main chat | Nothing is sent back to it. | Keeping it clean is the point. |
 | Saving | In this browser only, with delete and no syncing. If a passage can't be found with confidence, show no highlight but keep the thread in a list. | A missing highlight is better than a wrong one. |
@@ -54,7 +52,6 @@ one file.
 Still unknown:
 - Whether the page unloads distant messages. Attributes such as `data-index`
   suggest it might.
-- Whether Claude's message box accepts a draft typed in by an extension.
 
 ## Features, in build order
 
@@ -81,12 +78,10 @@ isn't enough.
 
 **Done when** the collected text matches a short and a long live chat.
 
-### 3. Ask without a key
-- Open a new Claude chat with the question, highlight and chat already typed in.
-  The user presses send.
-- If the draft can't be typed in, offer a Copy button and say to paste it.
-
-**Done when** a short and a long draft arrive live, and so does a copied one. This is the first version for own use.
+### 3. Ask without a key (removed)
+Opened a new Claude chat with the draft typed in. Built, then removed on
+2026-12-29 because the user wants answers only in the card. A key is now
+required, and a card without one says how to add it.
 
 ### 4. Ask with an API key
 - Settings page to add, test and remove a key, choose a model and read the
@@ -113,7 +108,7 @@ isn't enough.
 ### 7. Public launch
 Drafts: [store listing and live checklist](store-listing.md), [privacy policy](privacy-policy.md).
 
-- Both ways of asking and saving pass a manual check on live claude.ai.
+- Asking and saving pass a manual check on live claude.ai.
 - Chrome Web Store listing approved, with a privacy policy.
 - Three to five people have used it without help.
 - A 30-second demo video exists.
@@ -134,10 +129,10 @@ Drafts: [store listing and live checklist](store-listing.md), [privacy policy](p
 | Risk | Response |
 |---|---|
 | claude.ai changes its page | One file for page markers, a visible notice, and a live check before each release |
-| Claude's message box may change and stop accepting drafts | Keep the Copy button. The API key card doesn't depend on it. |
+| Needing an API key puts people off | The card says how to add one, once. The new-chat route that needed none was built and removed on 2026-12-29. |
 | The terms restrict "harvesting" data and don't mention extensions | Read only the open chat, for the user's own questions. This looks low risk but isn't explicitly permitted. |
 | Long chats cost more with a key | Caching, a cheaper default model and a cost note |
-| Subthread or Anthropic ships the same thing | Compete on the no-key option and ease of use |
+| Subthread or Anthropic ships the same thing | Compete on ease of use |
 
 Reading a chat of about 50,000 tokens costs roughly $0.25 on Opus 5.6, $0.13 on
 Sonnet 5.6, or under $0.01 on Haiku 5.5. Follow-ups within five minutes cost

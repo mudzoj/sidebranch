@@ -34,7 +34,7 @@ test('rate limits, overload, server faults and a lost network can be retried', (
 });
 
 test('a chat too long for the model says so, and that nothing was trimmed', () => {
-  const long = 'This chat is too long for this model, and Sidebranch never trims it. Use "Open in new chat" instead.';
+  const long = 'This chat is too long for this model, and Sidebranch never trims it.';
   assert.equal(text({ status: 400, type: 'invalid_request_error', message: 'prompt is too long: 1200000 tokens > 1000000 maximum' }), long);
   assert.equal(text({ status: 413, type: 'request_too_large' }), long);
 });
@@ -51,7 +51,7 @@ test('what a key or account is not allowed to do points where it can be fixed', 
 
 test('anything else admits it, without repeating what the API said', () => {
   const problem = problemFrom({ status: 400, type: 'invalid_request_error', message: 'messages.0: SECRET CHAT' });
-  assert.equal(problem.text, "Anthropic couldn't take this request. Retry, or use \"Open in new chat\".");
+  assert.equal(problem.text, "Anthropic couldn't take this request. Retry, or ask in your main chat.");
   assert.equal(problem.retry, true);
 });
 

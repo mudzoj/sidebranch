@@ -1,20 +1,11 @@
-import { card, expect, extensionUrl, KEY, keyBox, openCard, openSettings, test } from './harness.ts';
+import { expect, KEY, keyBox, openSettings, test } from './harness.ts';
 import type { Page } from '@playwright/test';
-
-test('without a key, a quiet link under the box opens the settings page', async ({ page }) => {
-  await openCard(page);
-  const opened = page.context().waitForEvent('page');
-  await card(page).getByRole('button', { name: 'Get answers here instead' }).click();
-  const settings = await opened;
-  await settings.waitForURL(await extensionUrl(page.context(), 'options.html'));
-  await expect(settings.getByRole('heading', { name: 'Sidebranch settings' })).toBeVisible();
-});
 
 test('Save checks the key with Anthropic, says it works, and shows only its end', async ({ page, api }) => {
   const settings = await openSettings(page.context());
   await keyBox(settings).fill(`  ${KEY}\n`);
   await settings.getByRole('button', { name: 'Save' }).click();
-  await expect(settings.getByRole('status')).toHaveText('Saved. The key works.');
+  await expect(settings.getByRole('status')).toHaveText('Saved. The key works. Go back to your chat to ask.');
   await expect(settings.getByText('A key ending in real is saved in this browser.')).toBeVisible();
   await expect(keyBox(settings)).toHaveValue('');
   expect(await settings.content()).not.toContain(KEY);
@@ -101,4 +92,14 @@ test('says what is sent, and to whom, before the key can be saved', async ({ con
   await expect(notice).toContainText("your question, the highlighted text and the chat's text are sent to Anthropic's API");
   const save = settings.getByRole('button', { name: 'Save', exact: true });
   expect((await notice.boundingBox())!.y).toBeLessThan((await save.boundingBox())!.y);
+});
+
+test('the way to get a key is right by the box for it, and no new chat is offered', async ({ context }) => {
+  const settings = await openSettings(context);
+  await expect(settings.getByRole('main')).toContainText('Answers appear in a card beside what you highlighted, using your own Anthropic API key.');
+  await expect(settings.getByRole('main')).not.toContainText('new chat');
+  const link = (await settings.getByRole('link', { name: 'Create a key' }).boundingBox())!;
+  const box = (await keyBox(settings).boundingBox())!;
+  expect(link.y).toBeLessThan(box.y);
+  expect(box.y - (link.y + link.height)).toBeLessThan(16);
 });

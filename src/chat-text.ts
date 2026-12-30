@@ -1,9 +1,7 @@
-// What is put in the new chat's message box. No DOM here.
+// The chat as the text that is sent with a question. No DOM here.
 import type { Message, Transcript } from './transcript.ts';
 
 const SPEAKER = { user: 'User', assistant: 'Claude' };
-
-const quoted = (text: string) => text.replace(/^/gm, '> ').replace(/> $/gm, '>');
 
 /**
  * The dashes around a speaker's name: as many as it takes for no line of the chat
@@ -56,32 +54,6 @@ function context({ messages, total }: Transcript): string[] {
   return [`Here is that chat so far, for context (${caveats.length ? `${extent}, ${caveats.join('; ')}` : extent}):`, ...written];
 }
 
-/**
- * What goes into the new chat, in two parts, so that the question stays in sight
- * even if Claude turns the long one into an attachment.
- */
-export interface Draft {
-  /** The question and the passage it is about. */
-  ask: string;
-  /** The earlier chat, or null if none of it could be read. */
-  chat: string | null;
-}
-
 /** The chat as text, or null if none of it could be read. */
 export const chatText = (transcript: Transcript | null): string | null =>
   transcript?.messages.length ? context(transcript).join('\n\n') : null;
-
-export function buildDraft(question: string, passage: string, transcript: Transcript | null): Draft {
-  const chat = chatText(transcript);
-  const ask = [
-    // First, so that it is what the user sees at the top.
-    question.trim(),
-    "I'm asking about this part of an earlier chat:",
-    quoted(passage),
-    chat ? "I've included that earlier chat with this message, for context." : "I couldn't include the rest of that chat.",
-  ].join('\n\n');
-  return { ask, chat };
-}
-
-/** Both parts as one text, for copying. */
-export const wholeDraft = ({ ask, chat }: Draft) => (chat === null ? ask : `${ask}\n\n${chat}`);

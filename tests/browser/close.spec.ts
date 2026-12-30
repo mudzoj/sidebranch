@@ -1,4 +1,4 @@
-import { askButton, CHAT_URL, card, expect, questionBox, select, test } from './harness.ts';
+import { addApiKey, addKey, askButton, CHAT_URL, card, expect, questionBox, select, test } from './harness.ts';
 import type { Page } from '@playwright/test';
 
 const scrollTop = (page: Page) => page.locator('#scroller').evaluate((scroller) => scroller.scrollTop);
@@ -9,6 +9,20 @@ async function openCard(page: Page) {
   await askButton(page).click();
   await expect(card(page)).toBeVisible();
 }
+
+test.describe('without a key', () => {
+  test('Esc closes the card from its button, and focus goes back', async ({ page }) => {
+    await select(page, '#water', 'slowly in the morning');
+    await page.locator('nav a').focus();
+    await askButton(page).click();
+    await expect(addApiKey(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(card(page)).toHaveCount(0);
+    await expect(page.locator('nav a')).toBeFocused();
+  });
+});
+
+test.beforeEach(({ page }, info) => (info.titlePath.includes('without a key') ? undefined : addKey(page)));
 
 for (const [how, act] of [
   ['the Close button', (page: Page) => close(page).click()],

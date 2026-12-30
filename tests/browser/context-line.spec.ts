@@ -1,5 +1,12 @@
-import { CHAT_URL, collect, contextLine, expect, openCard, test } from './harness.ts';
+import { addKey, CHAT_URL, collect, contextLine, expect, openCard, test } from './harness.ts';
 import type { Page } from '@playwright/test';
+
+// The line is about what will be sent, so it needs a key to send with.
+test.beforeEach(async ({ page }) => {
+  await addKey(page);
+  // As a chat just opened, before anything has been read from it.
+  await page.reload();
+});
 
 test('the card says how much of the chat is included', async ({ page }) => {
   await openCard(page);

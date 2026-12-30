@@ -1,7 +1,9 @@
-import { askButton, card, CHAT_URL, collect, contextLine, expect, select, test } from './harness.ts';
+import { addKey, askButton, card, CHAT_URL, collect, contextLine, expect, select, test } from './harness.ts';
 import type { Page } from '@playwright/test';
 
 async function openLong(page: Page, total: number) {
+  // Only a card with a key says what will be sent.
+  await addKey(page);
   await page.goto(`${CHAT_URL}?long=${total}`);
   await select(page, `#long-${total}`);
   await askButton(page).click();
@@ -15,7 +17,9 @@ const scrollTo = (page: Page, top: number) =>
 async function scrollThrough(page: Page, total: number) {
   for (let top = 0; top <= total * 200; top += 800) {
     await scrollTo(page, top);
-    await page.waitForTimeout(300);
+    // Timed in the page, from the frame that drew the rows. A wait timed from
+    // here can leave them up for less than it takes the extension to read them.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 400))));
   }
 }
 
@@ -28,6 +32,7 @@ test('counts the messages scrolled past, updating the open card', async ({ page 
 });
 
 test('remembers messages scrolled past before the card was opened', async ({ page }) => {
+  await addKey(page);
   await page.goto(`${CHAT_URL}?long=40`);
   await scrollThrough(page, 40);
   await select(page, '#long-40');
@@ -128,6 +133,7 @@ test('reads nothing outside a chat', async ({ page }) => {
 });
 
 test('opening the card reads whatever is on screen, however it got there', async ({ page }) => {
+  await addKey(page);
   await page.waitForTimeout(300);
   // The new chat's messages are in place before its address is.
   await page.evaluate(() => {

@@ -10,19 +10,21 @@
 <main>
 <h1>Sidebranch settings</h1>
 <p>Unofficial: not made or endorsed by Anthropic.</p>
-<p>With an Anthropic API key, answers appear in the card, beside what you highlighted. Without one, you can still ask in a new chat.</p>
+<p>Answers appear in a card beside what you highlighted, using your own Anthropic API key.</p>
 
 <p>By saving a key you agree that each time you ask in the card, your question, the highlighted text and the chat's text are sent to Anthropic's API, billed to this key.</p>
 
 <form id="save">
-  <label for="key">API key</label>
+  <div class="field">
+    <label for="key">API key</label>
+    <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Create a key</a>
+  </div>
   <input id="key" type="password" autocomplete="off" spellcheck="false">
   <button type="submit">Save</button>
 </form>
 <p id="saved" hidden></p>
 <button id="remove" type="button" hidden>Remove key</button>
 <p id="said" role="status"></p>
-<p><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Create a key</a></p>
 
 <fieldset id="models">
   <legend>Model</legend>

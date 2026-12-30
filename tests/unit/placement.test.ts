@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { place, placeAsk, placeEdge, type Rect } from '../../src/placement.ts';
+import { place, placeAsk, placeEdge, placeGrowing, type Rect } from '../../src/placement.ts';
 
 const viewport = { x: 0, y: 0, width: 1104, height: 1222 };
 const reply = { x: 300, y: 7, width: 736, height: 989 };
@@ -129,4 +129,35 @@ test('it keeps off what it would rather not cover, but covers that before hiding
 
 test('with nowhere clear of the controls, it has no place', () => {
   assert.equal(placeEdge({ viewport: window, size: pill, obstacles: [window] }), null);
+});
+
+const full = { width: 440, height: 520 };
+/** A column too wide to leave a margin for the card. */
+const column = { x: 232, y: 0, width: 868, height: 1222 };
+const growing = (selection: Rect, height: number, within = viewport) =>
+  placeGrowing({ selection, reply: column, obstacles: [], viewport: within, size: full }, height);
+
+test('a growing card under its passage keeps its top where it is', () => {
+  const high = { x: 500, y: 100, width: 100, height: 20 };
+  for (const height of [150, 520]) assert.deepEqual(growing(high, height), { x: 160, y: 124 });
+});
+
+test('a growing card with no room under its passage goes over it, and grows upwards', () => {
+  const low = { x: 700, y: 900, width: 100, height: 20 };
+  assert.deepEqual(growing(low, 150), { x: 360, y: 746 });
+  assert.deepEqual(growing(low, 520), { x: 360, y: 376 });
+});
+
+test('a growing card beside its passage starts level with it, and moves up only as it must', () => {
+  const wide = { x: 0, y: 0, width: 1104, height: 600 };
+  const passage = { x: 300, y: 300, width: 100, height: 20 };
+  const narrow = { x: 232, y: 0, width: 300, height: 600 };
+  const at = (height: number) =>
+    placeGrowing({ selection: passage, reply: narrow, obstacles: [], viewport: wide, size: full }, height);
+  assert.deepEqual(at(150), { x: 536, y: 300 });
+  assert.deepEqual(at(520), { x: 536, y: 50 });
+});
+
+test('a growing card goes away with its passage, like any other', () => {
+  assert.equal(growing({ x: 500, y: -40, width: 100, height: 20 }, 150), null);
 });

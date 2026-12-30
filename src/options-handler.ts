@@ -39,5 +39,5 @@ export async function handleOptions(request: OptionsRequest): Promise<OptionsRep
     return refused(problem === PROBLEMS.key ? "Anthropic didn't accept that key. Check that you copied all of it." : problem.text);
   }
   await storeKey(key);
-  return { ...(await state()), said: 'Saved. The key works.' };
+  return { ...(await state()), said: 'Saved. The key works. Go back to your chat to ask.' };
 }

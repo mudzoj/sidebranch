@@ -9,9 +9,6 @@ export { KEY };
 
 const extension = fileURLToPath(new URL('../../dist', import.meta.url));
 const chat = readFileSync(new URL('../fixtures/chat.html', import.meta.url), 'utf8');
-const newChat = readFileSync(new URL('../fixtures/new.html', import.meta.url), 'utf8');
-
-export const NEW_URL = 'https://claude.ai/new';
 
 export const CHAT_URL = 'https://claude.ai/chat/tomatoes';
 
@@ -37,8 +34,7 @@ export async function launch(api: FakeApi, profile = '') {
     const url = new URL(route.request().url());
     const isPage = url.origin === 'https://claude.ai' && route.request().resourceType() === 'document';
     if (!isPage) return route.abort();
-    const body = url.pathname === '/new' ? newChat.replace('MODE', 'paste') : chat;
-    return route.fulfill({ contentType: 'text/html', body });
+    return route.fulfill({ contentType: 'text/html', body: chat });
   });
   return context;
 }
@@ -72,15 +68,7 @@ export const test = base.extend<{ api: FakeApi }>({
 
 export { expect };
 
-/** Makes the next new chat behave as `mode` says; see fixtures/new.html. */
-export const serveNewChat = (context: BrowserContext, mode: string) =>
-  context.route(NEW_URL, (route) => route.fulfill({ contentType: 'text/html', body: newChat.replace('MODE', mode) }));
-
 export const questionBox = (page: Page) => card(page).getByRole('textbox', { name: 'Your question' });
-export const openButton = (page: Page) => card(page).getByRole('button', { name: 'Open in new chat' });
-/** Claude's message box in the fake new chat. */
-export const composer = (page: Page) => page.getByRole('textbox', { name: 'Write your prompt to Claude' });
-
 export const askButton = (page: Page) => page.getByRole('button', { name: 'Ask', exact: true });
 
 /** Where the first and last characters of `needle` inside `selector` are on screen. */
@@ -189,6 +177,7 @@ export async function addKey(page: Page) {
   await page.bringToFront();
 }
 
+export const addApiKey = (page: Page) => card(page).getByRole('button', { name: 'Add API key' });
 export const askCard = (page: Page) => card(page).getByRole('button', { name: 'Ask', exact: true });
 /** Every answer in the card's conversation, and the latest of them. */
 export const answers = (page: Page) => card(page).getByRole('group', { name: 'Answer' });

@@ -7,12 +7,11 @@ Unofficial: not made or endorsed by Anthropic. Desktop Chrome only.
 
 Highlight part of a reply, click **Ask** and type your question.
 
-- **Without setup:** it opens in a new Claude chat with everything typed in, for
-  you to send.
-- **With your own Anthropic API key:** the answer appears beside the text, and
-  you can ask follow-ups. Click the Sidebranch icon in Chrome's toolbar to add a
-  key. Use a separate one with a spending limit: it is stored unencrypted in
-  your browser, and API use is billed to it.
+The answer appears beside the text, and you can ask follow-ups.
+
+You need your own Anthropic API key. The first card offers to add it, or click
+the Sidebranch icon in Chrome's toolbar. Use a separate key with a spending
+limit: it is stored unencrypted in your browser, and API use is billed to it.
 
 Threads are saved only in your browser, unencrypted. See the
 [draft privacy policy](docs/privacy-policy.md).

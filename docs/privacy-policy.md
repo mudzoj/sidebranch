@@ -20,12 +20,8 @@ login or session.
 
 ## What is sent, and to whom
 
-**If you choose "Open in new chat":** your question, the highlighted text and
-the chat's text are typed into the message box of a new claude.ai tab. Nothing
-is submitted until you press send. Claude may upload a long draft as an
-attachment before then.
-
-**If you add an Anthropic API key and ask in the card:** your question, the
+Nothing is sent until you have added an Anthropic API key. **When you ask in
+the card:** your question, the
 highlighted text, the chat's text and that thread's earlier questions and
 answers are sent to Anthropic's API over an encrypted connection. Your key is
 sent with them to identify your account, and once when you save it, to check
@@ -40,8 +36,6 @@ Nothing is sent to anyone else.
 - **Your side threads**: the highlighted text, your questions, the answers,
   anything typed but not sent, and a copy of the chat's text from when the
   thread started. They are kept until you delete them.
-- **A draft on its way to a new chat**, held in memory only until the new tab
-  collects it, or at the latest until the browser closes.
 
 These are kept in the extension's own storage, which websites can't read. They
 aren't synced. **They aren't encrypted by Sidebranch**, so someone with access

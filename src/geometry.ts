@@ -1,13 +1,16 @@
 import { CONTROLS, MESSAGE, TOOLBAR, TRANSCRIPT } from './page-markers.ts';
 import { isIntact, type Passage } from './passage.ts';
-import { place, placeAsk, placeEdge, toolbarFor, type Rect } from './placement.ts';
+import { place, placeAsk, placeEdge, placeGrowing, toolbarFor, type Rect } from './placement.ts';
 
 const CARD_MAX_HEIGHT = 360;
-/** A card holding an answer keeps one height, so that it doesn't move as the answer arrives. */
-const ANSWER_HEIGHT = 520;
+/** A card holding an answer fits it, up to this. */
+const ANSWERED_MAX_HEIGHT = 520;
 /** Below this the chat area can't usefully hold the card, so the window has to. */
 const CARD_MIN = { width: 200, height: 120 };
 const SPACE = 8;
+
+/** The most each card has been, during its latest answer. */
+const reached = new WeakMap<HTMLElement, { turn: string | undefined; height: number }>();
 
 /** Sizes an open card to the space there is, and puts it beside its passage or leaves it where it was. */
 export function moveCard(element: HTMLElement, passage: Passage | null): void {
@@ -18,13 +21,15 @@ export function moveCard(element: HTMLElement, passage: Passage | null): void {
   // The height is worked out without trying it on the card: resizing it every
   // frame would stop the quote from scrolling.
   const answered = element.classList.contains('answered');
-  const fullHeight = Math.min(answered ? ANSWER_HEIGHT : CARD_MAX_HEIGHT, room.height - SPACE);
+  const fullHeight = Math.min(answered ? ANSWERED_MAX_HEIGHT : CARD_MAX_HEIGHT, room.height - SPACE);
   const quote = element.querySelector('blockquote')!;
   const wanted = answered ? fullHeight : Math.min(fullHeight, element.offsetHeight + quote.scrollHeight - quote.clientHeight);
   const width = element.offsetWidth;
+  // An answered card grows with its answer, so it is given a spot for all it may grow to.
+  const height = answered ? element.offsetHeight : null;
   const where = passage && locate(passage);
   let maxHeight = fullHeight;
-  let spot = where && spotFor(where, room, { width, height: wanted });
+  let spot = where && spotFor(where, room, { width, height: wanted }, height);
   if (where && !spot) {
     // A toolbar across the middle may still leave enough above or below it.
     const band = Math.max(
@@ -32,17 +37,27 @@ export function moveCard(element: HTMLElement, passage: Passage | null): void {
       ...toolbars().flatMap((bar) => [bar.y - room.y - SPACE, room.y + room.height - bar.y - bar.height - SPACE]),
     );
     if (band >= CARD_MIN.height && band < wanted) {
-      spot = spotFor(where, room, { width, height: band });
+      spot = spotFor(where, room, { width, height: band }, height);
       if (spot) maxHeight = band;
     }
   }
   element.style.maxHeight = `${maxHeight}px`;
-  element.style.height = answered ? `${maxHeight}px` : '';
+  if (answered) hold(element, maxHeight);
   if (spot) return moveTo(element, spot);
   // A new card with nowhere to go starts in the far corner, not wherever it fell.
   element.style.left ||= `${room.x + room.width}px`;
   element.style.top ||= `${room.y + room.height}px`;
   keepInside(element, room);
+}
+
+/** Keeps a card from shrinking while one answer arrives, which would move what is being read. */
+function hold(element: HTMLElement, most: number): void {
+  const { turn } = element.dataset;
+  const before = reached.get(element);
+  // A new answer is let settle first.
+  const height = before && before.turn === turn ? Math.min(most, Math.max(before.height, element.getBoundingClientRect().height)) : 0;
+  element.style.minHeight = `${height}px`;
+  reached.set(element, { turn, height });
 }
 
 /** Nudges a fixed-position element back inside an area that has shrunk around it. */
@@ -96,8 +111,10 @@ export function moveList(element: HTMLElement, button: HTMLElement): void {
   });
 }
 
-function spotFor(where: Where, area: Rect, size: { width: number; height: number }) {
-  return place({ ...where, obstacles: toolbars(), viewport: area, size });
+/** A spot for a card of `size`, or, given how tall it is `now`, one that may grow to that. */
+function spotFor(where: Where, area: Rect, size: { width: number; height: number }, now: number | null) {
+  const placement = { ...where, obstacles: toolbars(), viewport: area, size };
+  return now === null ? place(placement) : placeGrowing(placement, Math.min(now, size.height));
 }
 
 function moveTo(element: HTMLElement, { x, y }: { x: number; y: number }): void {

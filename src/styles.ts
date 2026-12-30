@@ -59,7 +59,7 @@ button {
   color: light-dark(#1a1a1a, #f2f2f2);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
 }
-.card > :not(blockquote) {
+.card > :not(blockquote, .answering) {
   flex-shrink: 0;
 }
 .compose {
@@ -83,6 +83,9 @@ textarea {
   background: light-dark(#ffffff, #1f1f1f);
   color: light-dark(#1a1a1a, #f2f2f2);
 }
+.setup p {
+  margin: 0 0 8px;
+}
 .send {
   padding: 6px 10px;
   border-color: light-dark(#1a1a1a, #f2f2f2);
@@ -91,13 +94,15 @@ textarea {
 }
 .answering {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 4px;
   min-height: 80px;
 }
 .answering[hidden],
 .answer[hidden],
+.compose[hidden],
+.setup[hidden],
 button[hidden] {
   display: none;
 }
@@ -115,7 +120,7 @@ button[hidden] {
   white-space: nowrap;
 }
 .log {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -312,27 +317,6 @@ button[hidden] {
 }
 .problem:empty {
   display: none;
-}
-.draft {
-  flex-wrap: wrap;
-}
-.draft p {
-  width: 100%;
-}
-.draft textarea {
-  flex-basis: 100%;
-  field-sizing: fixed;
-  height: 120px;
-  max-height: 40vh;
-}
-.link {
-  align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 12px;
-  text-decoration: underline;
-  opacity: 0.75;
 }
 header {
   display: flex;

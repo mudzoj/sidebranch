@@ -19,6 +19,9 @@ export interface Failure {
   network?: boolean;
 }
 
+/** Said by a card left behind when the extension is reloaded or updated. */
+export const UPDATED = 'Sidebranch was updated. Reload this page to continue.';
+
 const problem = (text: string, { retry = false, settings = false } = {}): Problem => ({ text, retry, settings });
 
 export const PROBLEMS = {
@@ -31,8 +34,8 @@ export const PROBLEMS = {
   overloaded: problem('Claude is overloaded just now. Wait a moment, then retry.', { retry: true }),
   server: problem('Anthropic had a problem answering. Retry in a moment.', { retry: true }),
   network: problem("Couldn't reach Anthropic. Check your connection, then retry.", { retry: true }),
-  tooLong: problem('This chat is too long for this model, and Sidebranch never trims it. Use "Open in new chat" instead.'),
-  other: problem("Anthropic couldn't take this request. Retry, or use \"Open in new chat\".", { retry: true }),
+  tooLong: problem('This chat is too long for this model, and Sidebranch never trims it.'),
+  other: problem("Anthropic couldn't take this request. Retry, or ask in your main chat.", { retry: true }),
   noKey: problem('There is no API key saved any more. Add one in settings.', { settings: true }),
   refusal: problem('Claude declined to answer this. Try asking another way.'),
   cutOff: problem('The answer hit the length limit and is cut off. Ask for something shorter.'),

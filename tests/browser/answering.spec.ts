@@ -1,4 +1,5 @@
-import { addKey, asked, conversation, askButton, askInCard, askCard, answer, boxOf, select, card, quote, expect, KEY, keyBox, openButton, openCard, openSettings, questionBox, test } from './harness.ts';
+import { addKey, contextLine, asked, conversation, askButton, askInCard, askCard, answer, addApiKey, boxOf, select, card, quote, expect, KEY, keyBox, openCard, openSettings, questionBox, test } from './harness.ts';
+import type { Page } from '@playwright/test';
 
 test('with a key, Enter answers inside the card, under the quote', async ({ page, api }) => {
   await addKey(page);
@@ -12,8 +13,7 @@ test('with a key, Enter answers inside the card, under the quote', async ({ page
   await expect(asked(page)).toHaveText(['Why the morning?']);
   await expect(questionBox(page)).toHaveValue('');
   await expect(askCard(page)).toBeVisible();
-  await expect(openButton(page)).toBeVisible();
-  await expect(card(page).getByRole('button', { name: 'Get answers here instead' })).toBeHidden();
+  await expect(addApiKey(page)).toBeHidden();
   expect(page.context().pages()).toHaveLength(1);
 
   const [sent, ...more] = api.asked();
@@ -34,24 +34,68 @@ test('with a key, Enter answers inside the card, under the quote', async ({ page
   expect(ask.text).toContain('Why the morning?');
 });
 
-test('a card already open picks up a key being added or removed', async ({ page }) => {
+test('a card already open turns into the question box when a key is saved', async ({ page, api }) => {
   await openCard(page);
-  const link = card(page).getByRole('button', { name: 'Get answers here instead' });
-  await expect(link).toBeVisible();
-  await expect(askCard(page)).toBeHidden();
-
+  await expect(addApiKey(page)).toBeFocused();
   const settings = await openSettings(page.context());
   await keyBox(settings).fill(KEY);
   await settings.getByRole('button', { name: 'Save' }).click();
   await page.bringToFront();
+  await expect(questionBox(page)).toBeFocused();
   await expect(askCard(page)).toBeVisible();
-  await expect(link).toBeHidden();
+  await expect(addApiKey(page)).toBeHidden();
+  await expect(quote(page)).toHaveText('slowly in the morning');
+  await expect(contextLine(page)).toHaveText('Includes 3 messages, text only');
+  await page.keyboard.type('Why?');
+  await page.keyboard.press('Enter');
+  await expect(answer(page)).toContainText('before the heat');
+  expect(api.asked()).toHaveLength(1);
+});
 
-  await settings.bringToFront();
+async function removeKey(page: Page) {
+  const settings = await openSettings(page.context());
   await settings.getByRole('button', { name: 'Remove key' }).click();
+  await expect(settings.getByRole('status')).toHaveText('Key removed.');
+  await settings.close();
   await page.bringToFront();
-  await expect(link).toBeVisible();
+}
+
+test('if the key is removed, what was typed is kept for when there is one again', async ({ page }) => {
+  await addKey(page);
+  await openCard(page);
+  await questionBox(page).fill('half typed');
+  await removeKey(page);
+  await expect(addApiKey(page)).toBeFocused();
+  await expect(questionBox(page)).toBeHidden();
   await expect(askCard(page)).toBeHidden();
+  await expect(contextLine(page)).toBeHidden();
+
+  await addKey(page);
+  await expect(questionBox(page)).toHaveValue('half typed');
+  await expect(questionBox(page)).toBeFocused();
+});
+
+test('a key saved while the keyboard is in the chat leaves it there', async ({ page }) => {
+  await openCard(page);
+  await page.locator('#composer').focus();
+  await addKey(page);
+  await expect(askCard(page)).toBeVisible();
+  await expect(page.locator('#composer')).toBeFocused();
+});
+
+test('without a key, a thread can still be read, with how to add one below it', async ({ page }) => {
+  await addKey(page);
+  await askInCard(page, 'Why the morning?');
+  await expect(answer(page)).toContainText('before the heat');
+  await card(page).getByRole('button', { name: 'Close' }).click();
+  await removeKey(page);
+  await select(page, '#water', 'slowly in the morning');
+  await askButton(page).click();
+  await expect(asked(page)).toHaveText(['Why the morning?']);
+  await expect(answer(page)).toContainText('before the heat');
+  await expect(addApiKey(page)).toBeFocused();
+  await expect(questionBox(page)).toBeHidden();
+  expect((await boxOf(addApiKey(page))).y).toBeGreaterThan((await boxOf(conversation(page))).bottom - 1);
 });
 
 test('the chosen model is the one asked, with no fallback for Haiku', async ({ page, api }) => {
@@ -125,15 +169,16 @@ test('the answer is followed only while the reader is at its end', async ({ page
   await expect.poll(fromEnd).toBeLessThan(2);
 });
 
-test('the passage shrinks to two lines once there is an answer, which gets the room', async ({ page }) => {
+test('the passage shrinks to two lines once there is an answer, which gets the room', async ({ page, api }) => {
   await addKey(page);
+  api.reply({ steps: [{ text: lines(0, 30) }] });
   await page.locator('#water').evaluate((p) => (p.textContent = 'Water them slowly in the morning. '.repeat(12)));
   await select(page, '#water');
   await askButton(page).click();
   const before = (await boxOf(quote(page))).height;
   await questionBox(page).fill('Why?');
   await questionBox(page).press('Enter');
-  await expect(answer(page)).toContainText('before the heat');
+  await expect(answer(page)).toContainText('Line 29.');
   const after = (await boxOf(quote(page))).height;
   expect(after).toBeLessThan(before);
   expect(after).toBeLessThan(55);

@@ -109,3 +109,20 @@ export function placeEdge({ viewport, size, obstacles, avoid = [] }: {
   const clearOf = (rects: Rect[]) => spots.find((spot) => fits({ ...spot, ...size }, viewport, rects));
   return clearOf([...obstacles, ...avoid]) ?? clearOf(obstacles) ?? null;
 }
+
+/**
+ * Where a card now `height` tall goes, if it may grow to `size`. The spot is
+ * chosen for the full size, so that growing never sends it to another side of the
+ * passage. Within it, the card keeps as close to the passage as it can.
+ */
+export function placeGrowing(placement: Placement, height: number): { x: number; y: number } | null {
+  const spot = place(placement);
+  if (!spot) return null;
+  const { selection, size } = placement;
+  const lowest = spot.y + size.height - height;
+  // Over the passage, it grows upwards from just above it.
+  if (spot.y + size.height <= selection.y) return { x: spot.x, y: lowest };
+  const beside = spot.x >= selection.x + selection.width || spot.x + size.width <= selection.x;
+  const wanted = beside ? selection.y : selection.y + selection.height + GAP;
+  return { x: spot.x, y: Math.max(spot.y, Math.min(wanted, lowest)) };
+}

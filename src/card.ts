@@ -5,11 +5,13 @@ export function createCard(passage: string): {
   element: HTMLElement;
   close: HTMLButtonElement;
   question: HTMLTextAreaElement;
-  send: HTMLButtonElement;
-  settings: HTMLButtonElement;
   ask: HTMLButtonElement;
+  /** Opens the settings page, for a card without a key. */
+  addKey: HTMLButtonElement;
   /** Sets out the card for having a key or not; null while that isn't known. */
   keyed: (hasKey: boolean | null) => void;
+  /** Puts the keyboard where there is something to do. */
+  focus: () => void;
   show: (thread: Thread) => void;
   view: ReturnType<typeof createThreadView>;
   /** Says that the thread couldn't be saved. */
@@ -42,50 +44,55 @@ export function createCard(passage: string): {
   question.rows = 1;
   question.placeholder = 'Ask about this...';
   question.setAttribute('aria-label', 'Your question');
-  const send = document.createElement('button');
-  send.type = 'button';
-  send.className = 'send';
-  send.textContent = 'Open in new chat';
-  const row = document.createElement('div');
-  row.className = 'compose';
   const ask = document.createElement('button');
   ask.type = 'button';
   ask.className = 'send';
   ask.textContent = 'Ask';
-  ask.hidden = true;
-  row.append(question, ask, send);
+  const row = document.createElement('div');
+  row.className = 'compose';
+  row.append(question, ask);
 
-  const settings = document.createElement('button');
-  settings.type = 'button';
-  settings.className = 'link';
-  settings.textContent = 'Get answers here instead';
-  settings.hidden = true;
+  // In place of the box while there is no key. The key itself is never typed here.
+  const setup = document.createElement('div');
+  setup.className = 'setup';
+  setup.hidden = true;
+  const why = document.createElement('p');
+  why.textContent = 'To get answers here, add your Anthropic API key. You only need to do this once.';
+  const addKey = document.createElement('button');
+  addKey.type = 'button';
+  addKey.className = 'send';
+  addKey.textContent = 'Add API key';
+  setup.append(why, addKey);
 
   const view = createThreadView();
-  let asked = false;
-  let keys: boolean | null = null;
-  const invite = () => (question.placeholder = asked && keys ? 'Ask a follow-up...' : 'Ask about this...');
+  const context = document.createElement('p');
+  context.className = 'context';
+  context.setAttribute('role', 'status');
+  context.setAttribute('aria-live', 'polite');
+  const focused = () => (element.getRootNode() as ShadowRoot | Document).activeElement as HTMLElement | null;
+  const focus = () => (setup.hidden ? question : addKey).focus({ preventScroll: true });
   const keyed = (hasKey: boolean | null) => {
-    keys = hasKey;
-    invite();
-    ask.hidden = hasKey !== true;
-    settings.hidden = hasKey !== false;
-    // With a key, asking here comes first and the new chat second, below.
-    send.className = hasKey ? 'link' : 'send';
-    if (hasKey && send.parentElement === row) row.after(send);
-    else if (!hasKey && send.parentElement !== row) row.append(send);
+    const held = focused();
+    const added = !setup.hidden && hasKey === true;
+    // Until it is known, the box shows: typing in it does no harm.
+    row.hidden = hasKey === false;
+    setup.hidden = hasKey !== false;
+    context.hidden = hasKey === false;
+    // The keyboard goes to the box that has turned up, or follows the one that has gone.
+    if (held && element.contains(held) && (added || (row.hidden && row.contains(held)))) focus();
   };
   const show = (thread: Thread) => {
     element.classList.add('answered');
-    asked = true;
-    invite();
+    // Sizing starts afresh with each answer.
+    element.dataset.turn = thread.turns.at(-1)!.id;
+    question.placeholder = 'Ask a follow-up...';
     // Sending waits for the answer on its way. Disabled outright, the button would drop focus.
     ask.setAttribute('aria-disabled', String(isRunning(thread.turns.at(-1))));
-    const focused = (element.getRootNode() as ShadowRoot | Document).activeElement as HTMLElement | null;
+    const held = focused();
     view.show(thread);
     unsaved(thread.unsaved === true);
     // A button that goes away mustn't take the keyboard with it.
-    if (focused?.hidden && view.element.contains(focused)) question.focus({ preventScroll: true });
+    if (held?.hidden && view.element.contains(held)) focus();
   };
 
   const missing = document.createElement('p');
@@ -111,15 +118,11 @@ export function createCard(passage: string): {
     problem.textContent = text;
   };
 
-  const context = document.createElement('p');
-  context.className = 'context';
-  context.setAttribute('role', 'status');
-  context.setAttribute('aria-live', 'polite');
   // Only changes are written, so that screen readers aren't told twice.
   const describe = (line: string) => {
     if (context.textContent !== line) context.textContent = line;
   };
 
-  element.append(header, quote, missing, view.element, notKept, row, settings, problem, context);
-  return { element, close, question, send, ask, settings, keyed, show, view, unsaved, lost, fail, describe };
+  element.append(header, quote, missing, view.element, notKept, row, setup, problem, context);
+  return { element, close, question, ask, addKey, keyed, focus, show, view, unsaved, lost, fail, describe };
 }
